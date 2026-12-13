@@ -47,7 +47,7 @@ The council is a list of character names saved by the leader. It is sent to the 
 
 ## Try it alone
 
-`/plc test`, outside a group, opens a session with the loot of one raid boss picked at random from The Barrow Deeps, Hyjal Summit and Onyxia's Lair. A made-up raid of 28 players, one for every spec, answers by what Wowhead says of each item for their spec, and two of them vote as council members. You answer, vote and award as the leader. Nothing is sent to anyone, awards are not said in chat, and they are not kept in the history.
+`/plc test`, outside a group, opens a session with the loot of one raid boss picked at random from The Barrow Deeps, Hyjal Summit and Onyxia's Lair. A made-up raid of 28 players, one for every spec, answers by what Wowhead says of each item for their spec, and two of them vote as council members. You answer, vote and award as the leader. Nothing is sent to anyone, awards are not said in chat, and they are not kept in the history. The session is marked as a test in the window. It ends the moment you are in a group, and a real session never takes over its made-up raiders, answers or votes.
 
 ## Settings
 

@@ -142,6 +142,9 @@ local function buildSession()
   end
   session.moreItems = label(session, nil, LEFT)
   session.moreItems:SetPoint('BOTTOMLEFT', 12, 14)
+  session.testMark = label(session, 'GameFontNormal', LEFT)
+  session.testMark:SetPoint('BOTTOMLEFT', 12, 32)
+  session.testMark:SetText('|cffff4040Test session|r: a made-up raid')
 
   -- the chosen item
   local d = CreateFrame('Frame', nil, session)
@@ -269,6 +272,7 @@ local function refreshSession()
     session.idle:Show(); session.test:SetShown(not V.channel())
     session.list:Hide(); session.detail:Hide(); session.note:Hide(); board:Hide()
     session.moreItems:SetText('')
+    session.testMark:Hide()
     return
   end
   if sessionId ~= s.id then                                      -- a new session starts at its first item
@@ -277,6 +281,7 @@ local function refreshSession()
   end
   if shownItem > #s.items then shownItem = 1 end
   session.idle:Hide(); session.test:Hide()
+  session.testMark:SetShown(s.test == true)
   session.list:Show(); session.detail:Show()
 
   local g = V.guide(V.myGuide())

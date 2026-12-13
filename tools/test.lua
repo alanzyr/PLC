@@ -269,6 +269,34 @@ slash('end'); slash('start item:12640'); NS.respond(1, 1); NS.award(1, 'Tester')
 check(#ProblemLootcouncilDB.history == before + 1, 'the session after a test is kept as usual')
 slash('end')
 
+-- nothing of a test session reaches a live one
+ProblemLootcouncilDB.announce = true
+MOCK.sent, MOCK.said = {}, {}
+local function mark() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') then return vis(f) and f:IsShown() end end end
+slash('start item:12640'); check(not mark(), 'a session of your own is not marked as a test')
+slash('end'); slash('test'); check(NS.session.test == true and mark(), 'a test session is marked as one')
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+MOCK.fire('GROUP_ROSTER_UPDATE')
+check(NS.session == nil and chatHas('The test session ended') and not vis(ProblemLootcouncilFrame), 'joining a group ends the test session')
+check(#MOCK.sent == 0 and #MOCK.said == 0, 'without a word to the group')
+MOCK.fire('GROUP_ROSTER_UPDATE'); check(NS.session == nil, 'and nothing more happens on the next change of the group')
+-- should the game not have told the addon about the group yet
+MOCK.roster = nil; slash('test'); s = NS.session
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+MOCK.click('Mainspec'); NS.vote(1, 'Brakka'); NS.award(1, NS.candidates(1)[1].name)
+check(s.items[1].winner ~= nil and #MOCK.sent == 0 and #MOCK.said == 0, 'a test session sends and says nothing even then')
+corpse = { guid = 'Creature-9', { 20009, 4 } }
+loot()
+s = NS.session
+check(s and not s.test and #s.items == 1 and s.items[1].id == 20009 and next(s.items[1].answers) == nil, 'loot opens a session of its own, without the made-up answers')
+check(#MOCK.sent >= 1 and MOCK.sent[1]:find('^START') and not NS.isCouncil('Brakka') and not mark(), 'which goes to the group, with the real council only')
+slash('end'); MOCK.roster = nil; slash('test'); MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+MOCK.sent = {}; slash('start item:12640'); check(not NS.session.test and #NS.session.items == 1 and MOCK.sent[1]:find('^START'), 'and so does a session opened by hand')
+slash('end'); MOCK.roster = nil; slash('test'); MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' } }
+from('Lead', 'START', 'live', '12640'); check(NS.session.id == 'live' and not NS.session.test and next(NS.session.items[1].answers) == nil and not NS.isCouncil('Oswin'), 'a session of the leader replaces a test session whole')
+from('Lead', 'END', 'live')
+MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}; ProblemLootcouncilDB.announce = false; slash('auto epic')
+
 -- the settings window
 slash('test')
 ProblemLootcouncilFrame:Hide(); mini.scripts.OnClick(mini, 'LeftButton'); check(vis(ProblemLootcouncilLoot) and vis(ProblemLootcouncilBoard), 'a click on the minimap button opens the session again')

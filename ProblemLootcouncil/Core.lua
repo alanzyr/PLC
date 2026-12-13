@@ -127,6 +127,7 @@ end
 function V.send(...)
   local msg = table.concat({ ... }, '^')
   local channel = V.channel()
+  if V.session and V.session.test then channel = nil end        -- a test session never leaves this player
   if channel then C_ChatInfo.SendAddonMessage(V.PREFIX, msg, channel) else V.receive(msg, V.me()) end
 end
 
@@ -195,7 +196,7 @@ function H.AWARD(from, sid, idx, name)
     ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, guide = a.guide, rank = label }
   end
   V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
-  if from == V.me() and ProblemLootcouncilDB.announce and V.channel() then
+  if from == V.me() and ProblemLootcouncilDB.announce and V.channel() and not V.session.test then
     SendChatMessage('Problem Lootcouncil: ' .. link .. ' goes to ' .. name .. ' (' .. how .. ').', V.channel())
   end
   changed()
@@ -229,6 +230,7 @@ end
 function V.start(list)
   if #list == 0 then return V.print('Name the items: /plc start and shift-click each item.') end
   if not V.isLeader(V.me()) then return V.print('Only the group leader or master looter can open a session.') end
+  if V.session and V.session.test then V.session = nil end      -- a real session never grows out of a test
   local sid = tostring(time()) .. math.random(100, 999)
   sendIds('START', sid, list)
   local names, len = {}, 0
@@ -241,7 +243,7 @@ end
 
 function V.add(list)
   if #list == 0 then return V.print('Name the items: /plc add and shift-click each item.') end
-  if not V.session then return V.start(list) end
+  if not V.session or (V.session.test and V.channel()) then return V.start(list) end
   if leading() then sendIds('ADD', V.session.id, list) end
 end
 
@@ -300,6 +302,15 @@ V.TEST_NAMES = { 'Brakka', 'Thunzel', 'Morwick', 'Aldrea', 'Sunhilde', 'Garrow',
   'Oswin', 'Hallowen', 'Umbrix', 'Stormgar', 'Totemo', 'Rainsong', 'Mystrel', 'Pyrelle', 'Frostine', 'Hexabel', 'Grimlow', 'Cindra',
   'Moonfeather', 'Clawdia', 'Bearnard', 'Leafa' }
 local TEST_NOTES = { 'last piece I need', 'replaces a blue', 'only if no one else wants it', 'have waited since week one', 'big upgrade' }
+
+-- A test session is over the moment the player is in a group: its made-up raiders, answers and votes go with it,
+-- so that none of it can end up in a session of the real raid.
+function V.endTest()
+  if not (V.session and V.session.test) then return end
+  V.session = nil
+  V.print('The test session ended: you are in a group now.')
+  changed()
+end
 
 function V.testSession()
   if V.channel() then return V.print('The test runs on your own: leave the group first.') end
@@ -509,6 +520,7 @@ frame:RegisterEvent('ADDON_LOADED')
 frame:RegisterEvent('CHAT_MSG_ADDON')
 frame:RegisterEvent('GET_ITEM_INFO_RECEIVED')
 frame:RegisterEvent('LOOT_OPENED')
+frame:RegisterEvent('GROUP_ROSTER_UPDATE')
 frame:SetScript('OnEvent', function(_, event, a, b, _, d)
   if event == 'ADDON_LOADED' and a == ADDON then
     ProblemLootcouncilDB = ProblemLootcouncilDB or {}
@@ -523,6 +535,8 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     SlashCmdList.PROBLEMLOOTCOUNCIL = command
   elseif event == 'CHAT_MSG_ADDON' and a == V.PREFIX then
     V.receive(b, d)
+  elseif event == 'GROUP_ROSTER_UPDATE' then
+    if V.channel() then V.endTest() end
   elseif event == 'LOOT_OPENED' then
     V.lootOpened()
   elseif event == 'GET_ITEM_INFO_RECEIVED' and V.session then
