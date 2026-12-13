@@ -1,0 +1,7 @@
+# the pages as read in the browser; bis-<date>.json holds what is used from them
+tools/wowhead/dump-*.json
+# drafts of the logo; logo.png is the one in use
+mockup/logo-*.html
+mockup/logos.html
+mockup/logos.png
+mockup/shot.js

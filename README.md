@@ -1,0 +1,108 @@
+<img src="mockup/logo.png" width="96" alt="Problem Lootcouncil">
+
+# Problem Lootcouncil
+
+A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
+
+This is an early version (0.1.0). It has been run in a stand-in for the game, not yet in the game itself.
+
+## How a session goes
+
+1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand: `/plc start` and shift-click the items.
+2. Everyone with the addon gets the loot window and answers on each item: **Mainspec**, **Minor upgrade**, **Offspec** or **Pass**. A short note can go with the answer.
+3. Council members get the council window. It lists the answers on one item at a time, best first: by answer, then by Wowhead rank. Each council member has one vote per item.
+4. The leader clicks **Award**. The award is said in group chat and kept in the history.
+
+More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
+
+## Wowhead ranks
+
+The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a guide lists without a rank shows as Listed. They appear in three places:
+
+- **The council window**: the rank of the item for each candidate's own spec, and which specs it is best in slot for.
+- **The loot window**: the rank for your own spec.
+- **Item tooltips**: the rank for each spec of your class, and the other specs that have it as best in slot.
+
+The addon does not read talents. Each player picks the guide their ranks are read from, with the Spec button in the loot window or in the settings. Until then it is the first guide of the class.
+
+The data covers 28 guides, one per spec, with Feral split into cat and bear. It was read on 2026-12-13 and does not update by itself. Three things to know about it:
+
+- Holy Paladin has a pre-raid list only.
+- The Warlock and Balance Druid guides do not name a phase.
+- Some Warlock ranks are cut short, because Wowhead puts several lines in one cell there.
+
+## Who can do what
+
+| | |
+| --- | --- |
+| Open, add items, award, end | The group leader or master looter who opened the session |
+| Vote, see the council window | The session leader and the saved council |
+| Answer | Everyone in the group with the addon |
+
+The council is a list of character names saved by the leader. It is sent to the group when a session opens, so a change counts from the next session.
+
+Alone, outside a group, you can run a whole session by yourself with `/plc test`.
+
+## Settings
+
+`/plc settings`, or click the minimap button.
+
+- **Looting opens a session**: never, rare and better, or epic and better.
+- **Say awards in group chat**
+- **Wowhead ranks in item tooltips**
+- **Minimap button**
+- **Spec**: the guide this character's ranks are read from.
+- **Council**: add and remove names.
+- **Export history**
+
+Right-click the minimap button to open the windows of the session again. Drag it to move it.
+
+## Commands
+
+`/plc` or `/problemlootcouncil`.
+
+| Command | What it does |
+| --- | --- |
+| `/plc start [items]` | Open a session. Shift-click the items |
+| `/plc add [items]` | Add items to the session |
+| `/plc end` | Close the session |
+| `/plc show` | Open the windows again |
+| `/plc settings` | The settings window |
+| `/plc auto epic`, `auto rare`, `auto off` | Which loot opens a session by itself |
+| `/plc council add Name`, `council remove Name`, `council list` | The saved council |
+| `/plc spec` | Move to the next guide of your class |
+| `/plc announce` | Say awards in group chat, on or off |
+| `/plc minimap` | Show or hide the minimap button |
+| `/plc history` | The last ten awards |
+| `/plc export` | Every award as text to copy into a spreadsheet |
+| `/plc test` | A session on your own, to try the windows |
+
+## Export
+
+`/plc export` opens a window with the whole history selected. Press Ctrl+C and paste it into a spreadsheet. There is one award per line, with the columns separated by tabs: date, time, item id, item, winner, answer, spec and Wowhead rank.
+
+## What it does not do
+
+- It does not hand out the item. The leader still gives it to the winner with the game's own loot window or a trade.
+- It does not see players without the addon. They cannot answer.
+- It does not keep a session across a reload or a disconnect.
+- The council window shows 20 candidates at a time. Scroll for the rest.
+
+## Install
+
+Copy the folder `ProblemLootcouncil` into `World of Warcraft\_forever_\Interface\AddOns` and restart the game.
+
+## Development
+
+`tools` and `mockup` are not part of the addon.
+
+| | |
+| --- | --- |
+| `node tools/check.js` | Runs the addon and its checks (`tools/test.lua`) in a stand-in for the game |
+| `node tools/parse-dump.js <date>` | Turns the text read from Wowhead's guide pages (`tools/wowhead/dump-<date>*.json`) into `tools/wowhead/bis-<date>.json` |
+| `node tools/gen-bis.js <date>` | Writes `ProblemLootcouncil/Data.lua` from that file |
+| `node mockup/make-icon.js 1` | Writes `mockup/logo.png` and `ProblemLootcouncil/icon.tga` from logo draft 1 |
+
+The checks need the folder `addon/tools` of the Ret Sim addon next to this one, for the Lua runner and the game stand-in.
+
+The best in slot ranks belong to Wowhead and the authors of its guides.

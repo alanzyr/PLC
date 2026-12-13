@@ -1,0 +1,459 @@
+-- Problem Lootcouncil: the session, the messages between players, the saved data and the slash command.
+-- A session belongs to the group leader (or master looter). Everyone answers on each item, council members vote,
+-- the leader awards. Ranks come from Data.lua (Wowhead's best in slot guides for WoW: Forever).
+local ADDON, V = ...
+
+V.PREFIX = 'ProblemLC'
+V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
+V.TIER_COLOR = { 'ffff8000', 'ffa335ee', 'ff0070dd', 'ff1eff00', 'ff9d9d9d' }
+local MAX_IDS = 25          -- item ids in one message (a message holds 255 characters)
+
+local unpack = unpack or table.unpack
+local getItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local getItemInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+
+function V.print(text) DEFAULT_CHAT_FRAME:AddMessage('|cff33ff99Problem Lootcouncil|r: ' .. text) end
+
+local function short(name)
+  if not name then return nil end
+  if Ambiguate then name = Ambiguate(name, 'none') end
+  return (name:gsub('%-.*$', ''))
+end
+V.short = short
+function V.me() return short(UnitName('player')) end
+function V.myClass() local _, class = UnitClass('player'); return class end
+
+-- ---------------------------------------------------------------- ranks
+local guideByKey = {}
+for _, g in ipairs(V.GUIDES) do guideByKey[g.key] = g end
+function V.guide(key) return guideByKey[key] end
+
+function V.guidesFor(class)
+  local list = {}
+  for _, g in ipairs(V.GUIDES) do if g.class == class then list[#list + 1] = g end end
+  return list
+end
+
+-- the tier (1 best in slot .. 5 only listed) and Wowhead's words for an item in a guide; nil when it is not listed
+function V.rank(key, id)
+  local text = V.BIS[key] and V.BIS[key][tonumber(id)]
+  if not text then return nil end
+  return tonumber(text:sub(1, 1)), text:sub(2)
+end
+
+function V.rankText(key, id)
+  local tier, label = V.rank(key, id)
+  if not tier then return '|cff808080not listed|r' end
+  return '|c' .. V.TIER_COLOR[tier] .. label .. '|r'
+end
+
+-- the guide the player's ranks are read from: chosen with the Spec button, the first of the class until then
+function V.myGuide()
+  local key = ProblemLootcouncilCharDB and ProblemLootcouncilCharDB.guide
+  if key and guideByKey[key] and guideByKey[key].class == V.myClass() then return key end
+  local list = V.guidesFor(V.myClass())
+  return list[1] and list[1].key
+end
+
+function V.nextGuide()
+  local list, now = V.guidesFor(V.myClass()), V.myGuide()
+  for i, g in ipairs(list) do if g.key == now then ProblemLootcouncilCharDB.guide = list[i % #list + 1].key; return end end
+end
+
+-- every guide of another class that calls the item best in slot, as "Arms Warrior, Fire Mage"
+function V.bisFor(id, exceptClass)
+  local names = {}
+  for _, g in ipairs(V.GUIDES) do
+    if g.class ~= exceptClass and V.rank(g.key, id) == 1 then
+      names[#names + 1] = g.name .. ' ' .. g.class:sub(1, 1) .. g.class:sub(2):lower()
+    end
+  end
+  return table.concat(names, ', ')
+end
+
+-- ---------------------------------------------------------------- items
+local SLOTS = {
+  INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CLOAK = { 15 }, INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 },
+  INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_FINGER = { 11, 12 },
+  INVTYPE_TRINKET = { 13, 14 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 },
+  INVTYPE_HOLDABLE = { 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
+}
+
+-- name, link and icon; the name is "item 123" until the game has loaded the item
+function V.item(id)
+  id = tonumber(id)
+  local name, link = getItemInfo(id)
+  local _, _, _, loc, icon = getItemInstant(id)
+  if not name and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+  return name or ('item ' .. id), link or ('item ' .. id), icon, loc
+end
+
+-- what the player wears where the item would go, as "id" or "id,id"
+function V.worn(id)
+  local _, _, _, loc = V.item(id)
+  local ids = {}
+  for _, slot in ipairs(SLOTS[loc] or {}) do
+    local have = GetInventoryItemID('player', slot)
+    if have then ids[#ids + 1] = have end
+  end
+  return table.concat(ids, ',')
+end
+
+-- ---------------------------------------------------------------- the group
+function V.channel()
+  if IsInRaid() then return 'RAID' end
+  if IsInGroup and IsInGroup() then return 'PARTY' end
+  return nil
+end
+
+-- may this player run a session: the leader or master looter of the group, or anyone who is alone
+function V.isLeader(name)
+  if not V.channel() then return name == V.me() end
+  if IsInRaid() then
+    for i = 1, GetNumGroupMembers() do
+      local n, rank, _, _, _, _, _, _, _, _, looter = GetRaidRosterInfo(i)
+      if n and short(n) == name then return rank == 2 or looter == true end
+    end
+    return false
+  end
+  if name == V.me() then return UnitIsGroupLeader('player') and true or false end
+  for i = 1, 4 do
+    local n = UnitName('party' .. i)
+    if n and short(n) == name then return UnitIsGroupLeader('party' .. i) and true or false end
+  end
+  return false
+end
+
+function V.send(...)
+  local msg = table.concat({ ... }, '^')
+  local channel = V.channel()
+  if channel then C_ChatInfo.SendAddonMessage(V.PREFIX, msg, channel) else V.receive(msg, V.me()) end
+end
+
+-- ---------------------------------------------------------------- the session
+-- V.session = { id, leader, council = { name = true }, items = { { id, answers = { name = { resp, guide, class, worn, note } },
+--               votes = { voter = candidate }, winner } } }
+local function changed() if V.refresh then V.refresh() end end
+local function mine(sid) return V.session and V.session.id == sid end
+local function ids(text)
+  local list = {}
+  for id in (text or ''):gmatch('%d+') do list[#list + 1] = tonumber(id) end
+  return list
+end
+local function addItems(text)
+  for _, id in ipairs(ids(text)) do
+    V.session.items[#V.session.items + 1] = { id = id, answers = {}, votes = {} }
+    V.item(id)
+  end
+end
+
+function V.isCouncil(name) return V.session ~= nil and V.session.council[name] == true end
+
+local H = {}
+function H.START(from, sid, list)
+  if not V.isLeader(from) or not sid then return end
+  V.session = { id = sid, leader = from, council = { [from] = true }, items = {} }
+  addItems(list)
+  V.print(from .. ' opened a loot session with ' .. #V.session.items .. (#V.session.items == 1 and ' item.' or ' items.'))
+  if V.open then V.open() end
+  changed()
+end
+function H.ADD(from, sid, list)
+  if not mine(sid) or from ~= V.session.leader then return end
+  addItems(list)
+  if V.open then V.open() end
+  changed()
+end
+function H.COUNCIL(from, sid, names)
+  if not mine(sid) or from ~= V.session.leader then return end
+  for name in (names or ''):gmatch('[^,]+') do V.session.council[name] = true end
+  if V.open then V.open() end
+  changed()
+end
+function H.RESP(from, sid, idx, resp, guide, class, worn, note)
+  local item = mine(sid) and V.session.items[tonumber(idx)]
+  resp = tonumber(resp)
+  if not item or item.winner or not V.RESPONSES[resp] then return end
+  item.answers[from] = { resp = resp, guide = guide, class = class, worn = worn or '', note = note or '' }
+  changed()
+end
+function H.VOTE(from, sid, idx, candidate, on)
+  local item = mine(sid) and V.session.items[tonumber(idx)]
+  if not item or item.winner or not V.isCouncil(from) then return end
+  item.votes[from] = (on == '1' and item.answers[candidate]) and candidate or nil
+  changed()
+end
+function H.AWARD(from, sid, idx, name)
+  local item = mine(sid) and V.session.items[tonumber(idx)]
+  if not item or item.winner or from ~= V.session.leader or not name then return end
+  item.winner = name
+  local a = item.answers[name] or {}
+  local _, label = V.rank(a.guide, item.id)
+  local _, link = V.item(item.id)
+  local how = (V.RESPONSES[a.resp] or 'no answer') .. (label and (', Wowhead: ' .. label) or '')
+  ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, guide = a.guide, rank = label }
+  V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
+  if from == V.me() and ProblemLootcouncilDB.announce and V.channel() then
+    SendChatMessage('Problem Lootcouncil: ' .. link .. ' goes to ' .. name .. ' (' .. how .. ').', V.channel())
+  end
+  changed()
+end
+function H.END(from, sid)
+  if not mine(sid) or from ~= V.session.leader then return end
+  V.session = nil
+  V.print('The loot session is over.')
+  changed()
+end
+
+function V.receive(msg, sender)
+  local p = { strsplit('^', msg) }
+  local handler = H[p[1]]
+  if handler then handler(short(sender), unpack(p, 2)) end
+end
+
+-- ---------------------------------------------------------------- what the player does
+local function leading()
+  if V.session and V.session.leader == V.me() then return true end
+  V.print('Only the one who opened the session can do that.')
+  return false
+end
+
+local function sendIds(kind, sid, list)
+  for i = 1, #list, MAX_IDS do
+    V.send(i == 1 and kind or 'ADD', sid, table.concat(list, ',', i, math.min(i + MAX_IDS - 1, #list)))
+  end
+end
+
+function V.start(list)
+  if #list == 0 then return V.print('Name the items: /plc start and shift-click each item.') end
+  if not V.isLeader(V.me()) then return V.print('Only the group leader or master looter can open a session.') end
+  local sid = tostring(time()) .. math.random(100, 999)
+  sendIds('START', sid, list)
+  local names, len = {}, 0
+  for name in pairs(ProblemLootcouncilDB.council) do
+    if len + #name > 200 then V.send('COUNCIL', sid, table.concat(names, ',')); names, len = {}, 0 end
+    names[#names + 1] = name; len = len + #name + 1
+  end
+  if #names > 0 then V.send('COUNCIL', sid, table.concat(names, ',')) end
+end
+
+function V.add(list)
+  if #list == 0 then return V.print('Name the items: /plc add and shift-click each item.') end
+  if not V.session then return V.start(list) end
+  if leading() then sendIds('ADD', V.session.id, list) end
+end
+
+function V.respond(idx, resp, note)
+  if not V.session then return end
+  note = (note or ''):gsub('[%^%c|]', ''):sub(1, 60)
+  V.send('RESP', V.session.id, idx, resp, V.myGuide() or '', V.myClass() or '', V.worn(V.session.items[idx].id), note)
+end
+
+function V.vote(idx, candidate)
+  if not V.session or not V.isCouncil(V.me()) then return end
+  local on = V.session.items[idx].votes[V.me()] ~= candidate
+  V.send('VOTE', V.session.id, idx, candidate, on and '1' or '0')
+end
+
+function V.award(idx, name) if leading() then V.send('AWARD', V.session.id, idx, name) end end
+function V.finish() if leading() then V.send('END', V.session.id) end end
+
+-- the answers on an item, best first: by answer, then by Wowhead rank, then by name
+function V.candidates(idx)
+  local item, list = V.session.items[idx], {}
+  for name, a in pairs(item.answers) do
+    local tier, label = V.rank(a.guide, item.id)
+    local votes = 0
+    for _, c in pairs(item.votes) do if c == name then votes = votes + 1 end end
+    list[#list + 1] = { name = name, resp = a.resp, guide = a.guide, class = a.class, worn = a.worn, note = a.note,
+      tier = tier or 9, label = label, votes = votes, voted = item.votes[V.me()] == name }
+  end
+  table.sort(list, function(a, b)
+    if a.resp ~= b.resp then return a.resp < b.resp end
+    if a.tier ~= b.tier then return a.tier < b.tier end
+    return a.name < b.name
+  end)
+  return list
+end
+
+-- ---------------------------------------------------------------- loot
+-- The leader or master looter opens a corpse or chest in a group: its items of the chosen quality go into a
+-- session, a new one or the one this player already leads. Each dropped item is taken once, however often the
+-- loot window is opened again.
+V.AUTO = { off = 0, rare = 3, epic = 4 }
+local taken = {}
+function V.lootOpened()
+  local least = V.AUTO[ProblemLootcouncilDB.auto] or 0
+  if least == 0 or not V.channel() or not V.isLeader(V.me()) then return end
+  if V.session and V.session.leader ~= V.me() then return end
+  local list = {}
+  for slot = 1, GetNumLootItems() do
+    local link = GetLootSlotLink(slot)
+    local id = link and tonumber(link:match('item:(%d+)'))
+    local _, _, _, _, quality = GetLootSlotInfo(slot)
+    if id and (quality or 0) >= least then
+      local source = GetLootSourceInfo and GetLootSourceInfo(slot) or 'loot'
+      local key = source .. ':' .. slot .. ':' .. id
+      if not taken[key] then taken[key] = true; list[#list + 1] = id end
+    end
+  end
+  if #list > 0 then V.add(list) end
+end
+
+-- ---------------------------------------------------------------- tooltips
+local function tooltipLines(tip, id)
+  id = tonumber(id)
+  if not id or not ProblemLootcouncilDB or ProblemLootcouncilDB.tooltip == false then return end
+  local class = V.myClass()
+  for _, g in ipairs(V.guidesFor(class)) do
+    local tier, label = V.rank(g.key, id)
+    if tier then tip:AddDoubleLine('Wowhead ' .. g.name, '|c' .. V.TIER_COLOR[tier] .. label .. '|r') end
+  end
+  local others = V.bisFor(id, class)
+  if others ~= '' then tip:AddLine('Best in slot for: ' .. others, 1, 0.82, 0, true) end
+end
+V.tooltipLines = tooltipLines
+
+local function hookTooltips()
+  if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data) if data and data.id then tooltipLines(tip, data.id) end end)
+  elseif GameTooltip.HasScript and GameTooltip:HasScript('OnTooltipSetItem') then
+    GameTooltip:HookScript('OnTooltipSetItem', function(tip)
+      local _, link = tip:GetItem()
+      if link then tooltipLines(tip, link:match('item:(%d+)')) end
+    end)
+  end
+end
+
+-- ---------------------------------------------------------------- export
+-- the whole history as text for a spreadsheet: one award per line, columns separated by tabs
+function V.exportText()
+  local lines = { table.concat({ 'Date', 'Time', 'Item id', 'Item', 'Winner', 'Answer', 'Spec', 'Wowhead rank' }, '\t') }
+  for _, h in ipairs(ProblemLootcouncilDB.history) do
+    local name = getItemInfo(h.item) or ''
+    local g = V.guide(h.guide)
+    local spec = g and (g.name .. ' ' .. g.class:sub(1, 1) .. g.class:sub(2):lower()) or ''
+    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, V.RESPONSES[h.resp] or '', spec, h.rank or '' }, '\t')
+  end
+  return table.concat(lines, '\n')
+end
+
+-- ---------------------------------------------------------------- the slash command
+local function help()
+  V.print('commands')
+  V.print('/plc start [items] - open a session (shift-click the items)')
+  V.print('/plc add [items] - add items to the session')
+  V.print('/plc auto epic, auto rare, auto off - open a session by itself when you loot as leader')
+  V.print('/plc end - close the session')
+  V.print('/plc show - open the windows again')
+  V.print('/plc settings - the settings window')
+  V.print('/plc minimap - show or hide the minimap button')
+  V.print('/plc council add Name, council remove Name, council list')
+  V.print('/plc spec - the Wowhead guide your ranks are read from')
+  V.print('/plc announce - say awards in group chat, on or off')
+  V.print('/plc history - the last ten awards')
+  V.print('/plc export - every award as text to copy into a spreadsheet')
+  V.print('/plc test - a session on your own, to try the windows')
+end
+
+local function linkIds(text)
+  local list = {}
+  for id in text:gmatch('item:(%d+)') do list[#list + 1] = tonumber(id) end
+  if #list == 0 then list = ids(text) end
+  return list
+end
+
+function V.councilNames()
+  local names = {}
+  for n in pairs(ProblemLootcouncilDB.council) do names[#names + 1] = n end
+  table.sort(names)
+  return names
+end
+
+local function council(rest)
+  local verb, name = rest:match('^(%S+)%s*(%S*)')
+  if name and name ~= '' then name = name:sub(1, 1):upper() .. name:sub(2):lower() end
+  if verb == 'add' and name ~= '' then
+    ProblemLootcouncilDB.council[name] = true; V.print(name .. ' is on the council from the next session.')
+  elseif verb == 'remove' and name ~= '' then
+    ProblemLootcouncilDB.council[name] = nil; V.print(name .. ' is off the council from the next session.')
+  else
+    local names = V.councilNames()
+    V.print('Council: the session leader' .. (#names > 0 and (', ' .. table.concat(names, ', ')) or '') .. '.')
+  end
+end
+
+V.council = council
+
+local function command(text)
+  text = strtrim(text or '')
+  local verb, rest = text:match('^(%S*)%s*(.*)$')
+  verb = verb:lower()
+  if verb == 'start' then V.start(linkIds(rest))
+  elseif verb == 'add' then V.add(linkIds(rest))
+  elseif verb == 'end' then if V.session then V.finish() else V.print('No session is open.') end
+  elseif verb == 'show' then if V.session and V.open then V.open(true) else V.print('No session is open.') end
+  elseif verb == 'council' then council(rest)
+  elseif verb == 'settings' or verb == 'config' or verb == 'options' then V.settings()
+  elseif verb == 'spec' then
+    V.nextGuide()
+    local g = V.guide(V.myGuide())
+    V.print('Your ranks are now read from the ' .. (g and g.name or '?') .. ' guide. Type /plc spec again for the next one.')
+    changed()
+  elseif verb == 'auto' then
+    local choice = rest:lower()
+    if V.AUTO[choice] then ProblemLootcouncilDB.auto = choice; changed() end
+    local now = ProblemLootcouncilDB.auto
+    V.print(now == 'off' and 'Looting does not open a session.' or ('Looting as leader or master looter opens a session for items of ' .. now .. ' quality and better.'))
+  elseif verb == 'announce' then
+    ProblemLootcouncilDB.announce = not ProblemLootcouncilDB.announce
+    V.print('Awards are ' .. (ProblemLootcouncilDB.announce and 'said in group chat.' or 'not said in group chat.'))
+    changed()
+  elseif verb == 'history' then
+    local h = ProblemLootcouncilDB.history
+    if #h == 0 then V.print('Nothing has been awarded yet.') end
+    for i = math.max(1, #h - 9), #h do
+      local _, link = V.item(h[i].item)
+      V.print(date('%Y-%m-%d', h[i].t) .. ' ' .. link .. ' to ' .. h[i].to .. ' (' .. (V.RESPONSES[h[i].resp] or 'no answer') .. (h[i].rank and (', ' .. h[i].rank) or '') .. ')')
+    end
+  elseif verb == 'export' then V.export()
+  elseif verb == 'minimap' then
+    ProblemLootcouncilDB.minimap = ProblemLootcouncilDB.minimap == false
+    V.updateMinimapButton()
+    V.print('The minimap button is ' .. (ProblemLootcouncilDB.minimap and 'shown.' or 'hidden. Type /plc minimap to get it back.'))
+    changed()
+  elseif verb == 'test' then
+    if V.channel() then return V.print('The test runs on your own: leave the group first.') end
+    local list = {}
+    for id, text in pairs(V.BIS[V.myGuide()] or {}) do if text:sub(1, 1) == '1' then list[#list + 1] = id end end
+    table.sort(list)
+    V.start({ list[1], list[2], list[3] })
+  else help() end
+end
+
+-- ---------------------------------------------------------------- start
+local frame = CreateFrame('Frame')
+frame:RegisterEvent('ADDON_LOADED')
+frame:RegisterEvent('CHAT_MSG_ADDON')
+frame:RegisterEvent('GET_ITEM_INFO_RECEIVED')
+frame:RegisterEvent('LOOT_OPENED')
+frame:SetScript('OnEvent', function(_, event, a, b, _, d)
+  if event == 'ADDON_LOADED' and a == ADDON then
+    ProblemLootcouncilDB = ProblemLootcouncilDB or {}
+    ProblemLootcouncilDB.council = ProblemLootcouncilDB.council or {}
+    ProblemLootcouncilDB.history = ProblemLootcouncilDB.history or {}
+    if ProblemLootcouncilDB.announce == nil then ProblemLootcouncilDB.announce = true end
+    if not V.AUTO[ProblemLootcouncilDB.auto] then ProblemLootcouncilDB.auto = 'epic' end
+    ProblemLootcouncilCharDB = ProblemLootcouncilCharDB or {}
+    C_ChatInfo.RegisterAddonMessagePrefix(V.PREFIX)
+    hookTooltips()
+    SLASH_PROBLEMLOOTCOUNCIL1, SLASH_PROBLEMLOOTCOUNCIL2 = '/plc', '/problemlootcouncil'
+    SlashCmdList.PROBLEMLOOTCOUNCIL = command
+  elseif event == 'CHAT_MSG_ADDON' and a == V.PREFIX then
+    V.receive(b, d)
+  elseif event == 'LOOT_OPENED' then
+    V.lootOpened()
+  elseif event == 'GET_ITEM_INFO_RECEIVED' and V.session then
+    changed()
+  end
+end)
