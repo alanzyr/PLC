@@ -105,4 +105,6 @@ Copy the folder `ProblemLootcouncil` into `World of Warcraft\_forever_\Interface
 
 The checks need the folder `addon/tools` of the Ret Sim addon next to this one, for the Lua runner and the game stand-in.
 
-The best in slot ranks belong to Wowhead and the authors of its guides.
+## Licence
+
+The addon's code is under the MIT licence, see [LICENSE](LICENSE). The best in slot ranks belong to Wowhead and the authors of its guides.
