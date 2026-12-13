@@ -155,7 +155,9 @@ function V.send(...)
   local msg = table.concat({ ... }, '^')
   local channel = V.channel()
   if V.session and V.session.test and V.session.alone then channel = nil end        -- a test started alone never leaves this player
-  if channel then C_ChatInfo.SendAddonMessage(V.PREFIX, msg, channel) else V.receive(msg, V.me()) end
+  -- the player's own message is handled here and now, not when the game sends it back: not every server does
+  if channel then C_ChatInfo.SendAddonMessage(V.PREFIX, msg, channel) end
+  V.receive(msg, V.me())
 end
 
 -- ---------------------------------------------------------------- the session
@@ -604,7 +606,7 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     SLASH_PROBLEMLOOTCOUNCIL1, SLASH_PROBLEMLOOTCOUNCIL2 = '/plc', '/problemlootcouncil'
     SlashCmdList.PROBLEMLOOTCOUNCIL = command
   elseif event == 'CHAT_MSG_ADDON' and a == V.PREFIX then
-    V.receive(b, d)
+    if short(d) ~= V.me() then V.receive(b, d) end
   elseif event == 'GROUP_ROSTER_UPDATE' then
     if V.channel() then V.endTest() end
     changed()

@@ -40,7 +40,7 @@ C_ChatInfo = {
   SendAddonMessage = function(prefix, msg, channel)
     assert(#msg <= 255, 'a message of ' .. #msg .. ' characters')
     MOCK.sent[#MOCK.sent + 1] = msg
-    MOCK.fire('CHAT_MSG_ADDON', prefix, msg, channel, 'Tester-Mock')
+    if not MOCK.noEcho then MOCK.fire('CHAT_MSG_ADDON', prefix, msg, channel, 'Tester-Mock') end
   end,
 }
 NS = {}

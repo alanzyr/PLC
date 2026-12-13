@@ -321,6 +321,20 @@ from('Lead', 'TEST', 't2', '12587'); check(NS.session.id == 'live2' and not NS.s
 from('Lead', 'END', 'live2')
 MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}; ProblemLootcouncilDB.announce = false
 
+-- a server that does not send the player's own messages back
+MOCK.noEcho = true
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+MOCK.sent = {}
+slash('test')
+check(NS.session and NS.session.test and #NS.session.items >= 2 and vis(ProblemLootcouncilFrame) and #MOCK.sent >= 2, 'a test in a group opens without the game echoing it')
+made = 0; for _ in pairs(NS.session.items[1].answers) do made = made + 1 end
+check(made > 0, 'with its made-up answers')
+slash('end'); check(NS.session == nil, 'and ends')
+slash('start item:12640'); check(NS.session and not NS.session.test and #NS.session.items == 1, 'and so does a live session')
+NS.respond(1, 1); check(NS.session.items[1].answers.Tester.resp == 1, 'with the answer of the player')
+slash('end')
+MOCK.noEcho = nil; MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}
+
 -- nothing of a test session reaches a live one
 ProblemLootcouncilDB.announce = true
 MOCK.sent, MOCK.said = {}, {}
