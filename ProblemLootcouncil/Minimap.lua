@@ -1,4 +1,4 @@
--- The minimap button. Click: open or close the settings. Right-click: open the windows of the session again.
+-- The minimap button. Click: open or close the window. Right-click: its settings tab.
 -- Drag: move the button around the minimap. The button is the addon's own frame, a child of the minimap.
 local _, V = ...
 
@@ -45,9 +45,7 @@ local function create()
   border:SetTexture('Interface\\Minimap\\MiniMap-TrackingBorder'); border:SetSize(53, 53); border:SetPoint('TOPLEFT', button, 'TOPLEFT', 0, 0)
   button:SetHighlightTexture('Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight')
   button:SetScript('OnClick', function(_, mouse)
-    if mouse ~= 'RightButton' then V.settings()
-    elseif V.session then V.open()
-    else V.print('No session is open.') end
+    if mouse == 'RightButton' then V.settings() else V.toggle() end
   end)
   button:SetScript('OnDragStart', function(self) self:SetScript('OnUpdate', follow) end)
   button:SetScript('OnDragStop', function(self) self:SetScript('OnUpdate', nil) end)
@@ -55,8 +53,8 @@ local function create()
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, 'ANCHOR_LEFT')
     GameTooltip:SetText('Problem Lootcouncil', 1, 0.82, 0)
-    GameTooltip:AddLine('Click: settings', 1, 1, 1)
-    GameTooltip:AddLine('Right-click: open the session windows', 1, 1, 1)
+    GameTooltip:AddLine('Click: open or close the window', 1, 1, 1)
+    GameTooltip:AddLine('Right-click: settings', 1, 1, 1)
     GameTooltip:AddLine('Drag: move this button', 0.7, 0.7, 0.7)
     GameTooltip:Show()
   end)

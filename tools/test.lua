@@ -3,6 +3,8 @@ local n = 0
 local function check(ok, what) n = n + 1; assert(ok, 'FAILED: ' .. what) end
 local function from(who, ...) MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', table.concat({ ... }, '^'), 'RAID', who) end
 local function chatHas(pattern) for _, m in ipairs(MOCK.chat) do if m:find(pattern) then return true end end; return false end
+-- shown, and so is everything it sits in
+local function vis(f) while f do if not f:IsShown() then return false end; f = f.parent end; return true end
 local function slash(text) SlashCmdList.PROBLEMLOOTCOUNCIL(text) end
 MOCK.class = 'WARRIOR'
 
@@ -42,10 +44,13 @@ check(ProblemLootcouncilMinimapButton == nil, 'no minimap button before login')
 MOCK.fire('PLAYER_LOGIN')
 local mini = ProblemLootcouncilMinimapButton
 check(mini ~= nil and mini:IsShown() and mini.parent == Minimap, 'the minimap button is there after login')
-mini.scripts.OnClick(mini, 'LeftButton'); check(ProblemLootcouncilSettings:IsShown(), 'a click opens the settings')
+mini.scripts.OnClick(mini, 'LeftButton')
+check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilLoot) and vis(MOCK.find('Button', 'Start a test session')), 'a click opens the window, on the session tab')
+check(not vis(ProblemLootcouncilSettings) and not vis(ProblemLootcouncilHistory) and not vis(ProblemLootcouncilBoard), 'and nothing else')
 check(ProblemLootcouncilSettingsMinimap:GetChecked() == true, 'which show the button as on')
-mini.scripts.OnClick(mini, 'LeftButton'); check(not ProblemLootcouncilSettings:IsShown(), 'and a second click closes them')
-mini.scripts.OnClick(mini, 'RightButton'); check(chatHas('No session is open'), 'a right-click without a session says so')
+mini.scripts.OnClick(mini, 'LeftButton'); check(not vis(ProblemLootcouncilFrame), 'and a second click closes it')
+mini.scripts.OnClick(mini, 'RightButton'); check(vis(ProblemLootcouncilSettings) and not vis(ProblemLootcouncilLoot), 'a right-click opens the settings tab')
+mini.scripts.OnClick(mini, 'RightButton'); check(not vis(ProblemLootcouncilFrame), 'and a second one closes the window')
 mini.scripts.OnDragStart(mini); mini.scripts.OnUpdate(mini, 0.016); mini.scripts.OnDragStop(mini)
 check(type(ProblemLootcouncilDB.minimapAngle) == 'number' and mini.scripts.OnUpdate == nil, 'dragging saves where the button sits')
 slash('minimap'); check(not mini:IsShown() and ProblemLootcouncilDB.minimap == false, 'the command hides it')
@@ -66,7 +71,7 @@ slash('start'); check(NS.session == nil and chatHas('Name the items'), 'a start 
 slash('start item:12640 item:19325 item:13965')
 local s = NS.session
 check(s and #s.items == 3 and s.leader == 'Tester', 'alone, anyone opens a session')
-check(ProblemLootcouncilLoot:IsShown() and ProblemLootcouncilBoard:IsShown(), 'the leader sees both windows')
+check(vis(ProblemLootcouncilLoot) and vis(ProblemLootcouncilBoard), 'the leader sees both windows')
 check(MOCK.find('Button', 'Spec: Arms') ~= nil, 'the spec button names the guide')
 MOCK.worn = { [11] = 111, [12] = 222 }
 MOCK.click('Mainspec')
@@ -76,19 +81,19 @@ check(MOCK.findLike('FontString', 'Your answer: Mainspec') ~= nil, 'the loot win
 MOCK.click('Offspec'); check(s.items[1].answers.Tester.resp == 3, 'an answer can be changed')
 MOCK.click('Vote'); check(NS.candidates(1)[1].votes == 1 and MOCK.find('Button', 'Unvote'), 'a vote counts')
 MOCK.click('Unvote'); check(NS.candidates(1)[1].votes == 0, 'and can be taken back')
-MOCK.click('>'); check(MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'the arrows move between items')
-MOCK.click('<')
+ProblemLootcouncilItem2.scripts.OnClick(ProblemLootcouncilItem2); check(MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'a click on an item in the list shows it')
+check(ProblemLootcouncilItem3:IsShown() and not ProblemLootcouncilItem4:IsShown(), 'the list has a row for each item')
+ProblemLootcouncilItem1.scripts.OnClick(ProblemLootcouncilItem1)
 MOCK.click('Award')
 check(s.items[1].winner == 'Tester' and #ProblemLootcouncilDB.history == 1 and ProblemLootcouncilDB.history[1].resp == 3, 'the award is kept in the history')
 check(chatHas('goes to Tester %(Offspec, Wowhead: BiS') and #MOCK.said == 0, 'and printed, but not said in chat when alone')
 NS.respond(1, 1); check(s.items[1].answers.Tester.resp == 3, 'no answers after the award')
-check(ProblemLootcouncilHistory == nil, 'no history window until it is asked for')
 slash('history')
-check(ProblemLootcouncilHistory:IsShown() and NS.historyList()[1].to == 'Tester' and MOCK.findLike('FontString', '^1 award$') ~= nil, 'the history command opens the window with the award')
-slash('history'); check(not ProblemLootcouncilHistory:IsShown(), 'and closes it again')
+check(vis(ProblemLootcouncilHistory) and NS.historyList()[1].to == 'Tester' and MOCK.findLike('FontString', '^1 award$') ~= nil, 'the history command opens the window with the award')
+slash('history'); check(not vis(ProblemLootcouncilHistory), 'and closes it again')
 slash('add item:19325 item:13965'); check(#s.items == 5, 'items can be added')
 slash('end')
-check(NS.session == nil and not ProblemLootcouncilLoot:IsShown() and not ProblemLootcouncilBoard:IsShown(), 'the end closes the windows')
+check(NS.session == nil and not vis(ProblemLootcouncilLoot) and not vis(ProblemLootcouncilBoard), 'the end closes the windows')
 check(#MOCK.sent == 0, 'nothing is sent when alone')
 
 -- in a raid, not leading
@@ -99,7 +104,7 @@ from('Bob', 'START', 's1', '12587,12640'); check(NS.session == nil, 'a session f
 from('Lead-Mock', 'START', 's1', '12587,12640')
 s = NS.session
 check(s and s.leader == 'Lead' and #s.items == 2, 'the leader opens one, the realm is cut off the name')
-check(ProblemLootcouncilLoot:IsShown() and not ProblemLootcouncilBoard:IsShown(), 'a raider sees the loot window only')
+check(vis(ProblemLootcouncilLoot) and not vis(ProblemLootcouncilBoard), 'a raider sees the loot window only')
 from('Bob', 'RESP', 's1', '1', '1', 'warrior/arms', 'WARRIOR', '12640', '')      -- Eye of Rend, Arms: good
 from('Cara', 'RESP', 's1', '1', '1', 'warrior/fury', 'WARRIOR', '', '')          -- Fury: great
 from('Dan', 'RESP', 's1', '1', '3', 'mage/fire', 'MAGE', '', '')
@@ -111,7 +116,7 @@ from('Bob', 'VOTE', 's1', '1', 'Cara', '1'); check(NS.candidates(1)[1].votes == 
 NS.vote(1, 'Cara'); check(#MOCK.sent == 0, 'and a raider cannot send one')
 from('Bob', 'COUNCIL', 's1', 'Bob'); check(not NS.isCouncil('Bob'), 'only the leader names the council')
 from('Lead', 'COUNCIL', 's1', 'Tester,Dan')
-check(NS.isCouncil('Tester') and NS.isCouncil('Dan') and NS.isCouncil('Lead') and ProblemLootcouncilBoard:IsShown(), 'the council sees the council window')
+check(NS.isCouncil('Tester') and NS.isCouncil('Dan') and NS.isCouncil('Lead') and vis(ProblemLootcouncilBoard), 'the council sees the council window')
 from('Dan', 'VOTE', 's1', '1', 'Cara', '1'); from('Lead', 'VOTE', 's1', '1', 'Bob', '1')
 MOCK.click('Vote')
 list = NS.candidates(1)
@@ -125,7 +130,21 @@ NS.award(1, 'Cara'); from('Bob', 'AWARD', 's1', '1', 'Bob'); check(s.items[1].wi
 from('Lead', 'AWARD', 's1', '1', 'Cara')
 check(s.items[1].winner == 'Cara' and #ProblemLootcouncilDB.history == 2 and #MOCK.said == 0, 'the award arrives, and only the leader says it in chat')
 from('Bob', 'END', 's1'); check(NS.session ~= nil, 'only the leader ends the session')
-from('Lead', 'END', 's1'); check(NS.session == nil and not ProblemLootcouncilLoot:IsShown(), 'the leader ends it')
+from('Lead', 'END', 's1'); check(NS.session == nil and not vis(ProblemLootcouncilLoot), 'the leader ends it')
+
+-- a raider is taken from item to item
+from('Lead', 'START', 'adv', '12587,12640,19325')
+check(ProblemLootcouncilFrame.width == 700 and not vis(ProblemLootcouncilBoard), 'a raider gets the narrow window')
+MOCK.click('Pass'); check(NS.session.items[1].answers.Tester.resp == 4 and MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'after an answer the next item that waits is shown')
+ProblemLootcouncilItem3.scripts.OnClick(ProblemLootcouncilItem3); MOCK.click('Offspec')
+check(NS.session.items[3].answers.Tester.resp == 3 and MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'from the last item round to the one still waiting')
+MOCK.click('Pass'); check(MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'and it stays when nothing waits')
+from('Lead', 'COUNCIL', 'adv', 'Tester'); check(ProblemLootcouncilFrame.width == 1240 and vis(ProblemLootcouncilBoard), 'a council member gets the wide one')
+ProblemLootcouncilItem1.scripts.OnClick(ProblemLootcouncilItem1); MOCK.click('Mainspec'); check(MOCK.findLike('FontString', '^Item 1 of 3') ~= nil, 'and stays on the item when answering')
+MOCK.click('Settings'); from('Lead', 'ADD', 'adv', '13965'); check(vis(ProblemLootcouncilSettings) and #NS.session.items == 4, 'more loot does not pull an open window off its tab')
+from('Lead', 'END', 'adv'); check(vis(ProblemLootcouncilSettings), 'and the end of the session leaves that tab open')
+from('Lead', 'START', 'adv2', '12587'); check(vis(ProblemLootcouncilLoot), 'a new session does take the window')
+from('Lead', 'END', 'adv2'); check(not vis(ProblemLootcouncilFrame), 'and closes it when it ends')
 
 -- in a raid, leading
 MOCK.roster[1][2], MOCK.roster[2][2] = 0, 2
@@ -141,8 +160,9 @@ check(#MOCK.sent == 3 and MOCK.sent[1]:find('^START') and MOCK.sent[2]:find('^AD
 check(NS.isCouncil('Dan') and not NS.isCouncil('Bob'), 'the saved council is the council')
 from('Bob', 'RESP', s.id, '30', '1', 'warrior/fury', 'WARRIOR', '', '')
 for i = 1, 25 do from('Raider' .. i, 'RESP', s.id, '2', '2', 'warrior/arms', 'WARRIOR', '', '') end
-MOCK.click('>'); check(MOCK.findLike('FontString', '^Showing 1%-20 of 25') ~= nil, 'a long list says how much is shown')
-ProblemLootcouncilBoard.scripts.OnMouseWheel(ProblemLootcouncilBoard, -1); check(MOCK.findLike('FontString', '^Showing 2%-21 of 25') ~= nil, 'the wheel moves it')
+check(MOCK.findLike('FontString', '^Items 1%-11 of 30') ~= nil, 'a long item list says how much is shown')
+ProblemLootcouncilItem2.scripts.OnClick(ProblemLootcouncilItem2); check(MOCK.findLike('FontString', '^Showing 1%-14 of 25') ~= nil, 'a long list says how much is shown')
+ProblemLootcouncilBoard.scripts.OnMouseWheel(ProblemLootcouncilBoard, -1); check(MOCK.findLike('FontString', '^Showing 2%-15 of 25') ~= nil, 'the wheel moves it')
 NS.award(30, 'Bob')
 check(s.items[30].winner == 'Bob' and #MOCK.said == 1 and MOCK.said[1]:find('^RAID: Problem Lootcouncil: .* goes to Bob'), 'the leader says the award in raid chat')
 slash('announce'); NS.award(2, 'Raider1'); check(#MOCK.said == 1, 'not when that is turned off')
@@ -234,7 +254,7 @@ for round = 1, 40 do
       check((voter == 'Brakka' or voter == 'Oswin') and item.answers[candidate] ~= nil, 'a made-up council member votes for someone who answered')
     end
   end
-  check(ProblemLootcouncilLoot:IsShown() and ProblemLootcouncilBoard:IsShown(), 'both windows open')
+  check(vis(ProblemLootcouncilLoot) and vis(ProblemLootcouncilBoard), 'both windows open')
   slash('end')
 end
 check(answers > 200 and votes > 40 and kinds[1] and kinds[2] and kinds[3] and kinds[4], 'the made-up raid gives all four answers and votes, got ' .. answers .. ' answers and ' .. votes .. ' votes')
@@ -250,11 +270,11 @@ check(#ProblemLootcouncilDB.history == before + 1, 'the session after a test is 
 slash('end')
 
 -- the settings window
-ProblemLootcouncilLoot:Hide(); ProblemLootcouncilBoard:Hide(); slash('test')
-ProblemLootcouncilLoot:Hide(); mini.scripts.OnClick(mini, 'RightButton'); check(ProblemLootcouncilLoot:IsShown(), 'a right-click on the minimap button opens the session windows again')
+slash('test')
+ProblemLootcouncilFrame:Hide(); mini.scripts.OnClick(mini, 'LeftButton'); check(vis(ProblemLootcouncilLoot) and vis(ProblemLootcouncilBoard), 'a click on the minimap button opens the session again')
 slash('end')
 slash('settings')
-check(ProblemLootcouncilSettings:IsShown(), 'the command opens it')
+check(vis(ProblemLootcouncilSettings), 'the command opens it')
 check(MOCK.find('Button', 'Looting opens a session: epic and better') ~= nil, 'it shows the loot choice')
 MOCK.click('Looting opens a session: epic and better'); check(ProblemLootcouncilDB.auto == 'off' and MOCK.find('Button', 'Looting opens a session: never'), 'a click moves to the next choice')
 MOCK.click('Looting opens a session: never'); MOCK.click('Looting opens a session: rare and better'); check(ProblemLootcouncilDB.auto == 'epic', 'and round again')
@@ -271,7 +291,7 @@ check(ProblemLootcouncilDB.council.Eva and ProblemLootcouncilSettingsName:GetTex
 ProblemLootcouncilSettingsName:SetText('dan'); MOCK.click('Remove'); ProblemLootcouncilSettingsName:SetText('Eva'); MOCK.click('Remove')
 check(next(ProblemLootcouncilDB.council) == nil and MOCK.findLike('FontString', '^The session leader only$'), 'and removed')
 MOCK.click('Add'); check(next(ProblemLootcouncilDB.council) == nil, 'an empty name adds nobody')
-slash('settings'); check(not ProblemLootcouncilSettings:IsShown(), 'the command closes it again')
+slash('settings'); check(not vis(ProblemLootcouncilSettings), 'the command closes it again')
 
 -- the export
 MOCK.known = { [ProblemLootcouncilDB.history[1].item] = true }
@@ -285,12 +305,11 @@ for i, line in ipairs(rows) do local _, tabs = line:gsub('\t', ''); check(tabs =
 check(rows[2]:find('^%d%d%d%d%-%d%d%-%d%d\t%d%d:%d%d\t' .. ProblemLootcouncilDB.history[1].item .. '\tItem' .. ProblemLootcouncilDB.history[1].item .. '\tTester\tOffspec\tArms Warrior\tBiS$'), 'an award with its item, winner, answer, spec and rank: ' .. rows[2])
 check(rows[3]:find('\t\tCara\tMainspec\tFury Warrior\tGreat$'), 'an item the game has not loaded has an empty name: ' .. rows[3])
 check(rows[#rows]:find('\tZed\t\t\t$'), 'an award to someone who did not answer has empty columns')
-check(ProblemLootcouncilExport == nil, 'no export window until it is asked for')
 slash('export')
-check(ProblemLootcouncilExport:IsShown() and ProblemLootcouncilExportBox:GetText() == text, 'the command opens the window with the text')
+check(vis(ProblemLootcouncilExport) and ProblemLootcouncilExportBox:GetText() == text, 'the command opens the window with the text')
 check(MOCK.findLike('FontString', '^' .. #ProblemLootcouncilDB.history .. ' awards%. Press Ctrl%+C') ~= nil, 'and says how many awards and how to copy')
-ProblemLootcouncilExportBox.scripts.OnEscapePressed(ProblemLootcouncilExportBox); check(not ProblemLootcouncilExport:IsShown(), 'Escape closes it')
-slash('settings'); MOCK.click('Export history'); check(ProblemLootcouncilExport:IsShown(), 'the settings window opens it too')
+ProblemLootcouncilExportBox.scripts.OnEscapePressed(ProblemLootcouncilExportBox); check(not vis(ProblemLootcouncilExport) and vis(ProblemLootcouncilHistory), 'Escape goes back to the list')
+slash('settings'); slash('export'); check(vis(ProblemLootcouncilExport) and not vis(ProblemLootcouncilSettings), 'the command leaves another tab for it')
 ProblemLootcouncilDB.history = {}; slash('export')
 check(ProblemLootcouncilExportBox:GetText() == rows[1] and MOCK.findLike('FontString', '^Nothing has been awarded yet') ~= nil, 'an empty history is only the heading')
 
@@ -325,9 +344,17 @@ for i = 1, 30 do ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1]
 slash('history'); slash('history')
 check(MOCK.findLike('FontString', '^Showing 1%-18 of 36') ~= nil, 'a long history says how much is shown')
 ProblemLootcouncilHistory.scripts.OnMouseWheel(ProblemLootcouncilHistory, -1); check(MOCK.findLike('FontString', '^Showing 2%-19 of 36') ~= nil, 'the wheel moves it')
-ProblemLootcouncilExport:Hide(); MOCK.click('Export'); check(ProblemLootcouncilExport:IsShown(), 'the history window opens the export')
-slash('settings'); MOCK.click('History'); check(not ProblemLootcouncilHistory:IsShown(), 'the settings window has a History button')
-MOCK.click('History'); check(ProblemLootcouncilHistory:IsShown(), 'which opens it again')
+MOCK.click('Export as text'); check(vis(ProblemLootcouncilExport) and MOCK.find('Button', 'Back to the list') ~= nil, 'the history tab shows the export in place of the list')
+MOCK.click('Back to the list'); check(not vis(ProblemLootcouncilExport) and vis(ProblemLootcouncilHistory), 'and the list again')
+MOCK.click('Settings'); check(vis(ProblemLootcouncilSettings) and not vis(ProblemLootcouncilHistory), 'a tab replaces what the window shows')
+MOCK.click('History'); check(vis(ProblemLootcouncilHistory) and not vis(ProblemLootcouncilSettings), 'and back')
+MOCK.click('Session'); check(vis(ProblemLootcouncilLoot) and not vis(ProblemLootcouncilHistory), 'the session tab too')
+local windows = 0
+for _, f in ipairs(MOCK.frames) do if f.parent == UIParent and f.__name and f.__name:find('^ProblemLootcouncil') then windows = windows + 1 end end
+check(windows == 1, 'the addon has one window, got ' .. windows)
+local escape = false
+for _, name in ipairs(UISpecialFrames) do if name == 'ProblemLootcouncilFrame' then escape = true end end
+check(escape, 'Escape closes the window')
 
 -- the tooltip names who got the item before
 ProblemLootcouncilDB.tooltip = true

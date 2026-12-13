@@ -155,7 +155,7 @@ function H.START(from, sid, list)
   V.session = { id = sid, leader = from, council = { [from] = true }, items = {} }
   addItems(list)
   V.print(from .. ' opened a loot session with ' .. #V.session.items .. (#V.session.items == 1 and ' item.' or ' items.'))
-  if V.open then V.open() end
+  if V.open then V.open(true) end
   changed()
 end
 function H.ADD(from, sid, list)
@@ -427,13 +427,13 @@ local function help()
   V.print('/plc add [items] - add items to the session')
   V.print('/plc auto epic, auto rare, auto off - open a session by itself when you loot as leader')
   V.print('/plc end - close the session')
-  V.print('/plc show - open the windows again')
-  V.print('/plc settings - the settings window')
+  V.print('/plc show - open the window on the session')
+  V.print('/plc settings - the settings tab')
   V.print('/plc minimap - show or hide the minimap button')
   V.print('/plc council add Name, council remove Name, council list')
   V.print('/plc spec - the Wowhead guide your ranks are read from')
   V.print('/plc announce - say awards in group chat, on or off')
-  V.print('/plc history - the window with every award')
+  V.print('/plc history - the history tab, with every award')
   V.print('/plc export - every award as text to copy into a spreadsheet')
   V.print('/plc test - a session on your own with a made-up raid and the loot of a raid boss')
 end
