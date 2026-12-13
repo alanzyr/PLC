@@ -416,6 +416,7 @@ local function refreshHistory()
 end
 
 -- ---------------------------------------------------------------- the settings tab
+local MEMBER_COLS = 4
 local AUTO_ORDER = { 'off', 'rare', 'epic' }
 local AUTO_TEXT = { off = 'Looting opens a session: never', rare = 'Looting opens a session: rare and better', epic = 'Looting opens a session: epic and better' }
 
@@ -458,11 +459,24 @@ local function buildSettings()
   local head = label(settings, 'GameFontNormal', 430)
   head:SetPoint('TOPLEFT', 14, -186)
   head:SetText('Council')
-  settings.council = label(settings, nil, 430)
+  settings.council = label(settings, nil, 600)
   settings.council:SetPoint('TOPLEFT', 14, -204)
-  if settings.council.SetWordWrap then settings.council:SetWordWrap(true) end
+  -- the members of the group, to tick onto the council: four columns of ten
+  settings.members = {}
+  for i = 1, 40 do
+    local c = CreateFrame('CheckButton', 'ProblemLootcouncilCouncilTick' .. i, settings, 'UICheckButtonTemplate')
+    c:SetSize(20, 20)
+    c:SetPoint('TOPLEFT', 12 + ((i - 1) % MEMBER_COLS) * 152, -224 - math.floor((i - 1) / MEMBER_COLS) * 20)
+    c.label = label(settings, nil, 124)
+    c.label:SetPoint('LEFT', c, 'RIGHT', 2, 0)
+    c:SetScript('OnClick', function(self)
+      ProblemLootcouncilDB.council[self.who] = self:GetChecked() and true or nil
+      V.refresh()
+    end)
+    settings.members[i] = c
+  end
+  settings.away = label(settings, nil, 600)
   settings.name = editBox(settings, 'ProblemLootcouncilSettingsName', 150, 12)
-  settings.name:SetPoint('TOPLEFT', 20, -252)
   local function edit(verb)
     local name = strtrim(settings.name:GetText() or '')
     if name == '' then return end
@@ -475,9 +489,8 @@ local function buildSettings()
   add:SetPoint('LEFT', settings.name, 'RIGHT', 8, 0)
   local remove = button(settings, 'Remove', 70, function() edit('remove') end)
   remove:SetPoint('LEFT', add, 'RIGHT', 4, 0)
-  local councilHint = label(settings, nil, 430)
-  councilHint:SetPoint('TOPLEFT', 14, -278)
-  councilHint:SetText('A character name. Changes count from the next session you open.')
+  settings.hint = label(settings, nil, 430)
+  settings.hint:SetText('Or a character name. Changes count from the next session you open.')
 end
 
 local function refreshSettings()
@@ -487,6 +500,30 @@ local function refreshSettings()
   settings.spec:SetText('Ranks from: ' .. (g and g.name or 'none'))
   local names = V.councilNames()
   settings.council:SetText('The session leader' .. (#names > 0 and (', ' .. table.concat(names, ', ')) or ' only'))
+
+  local members, here, me = V.groupMembers(), {}, V.me()
+  for i, c in ipairs(settings.members) do
+    local m = members[i]
+    if m then
+      here[m.name] = true
+      c.who = m.name
+      c.label:SetText(classColored(m.name, m.class))
+      c:SetChecked(m.name == me or ProblemLootcouncilDB.council[m.name] == true)
+      c:SetEnabled(m.name ~= me)                    -- whoever leads the session is always on the council
+    end
+    c:SetShown(m ~= nil); c.label:SetShown(m ~= nil)
+  end
+  local away = {}
+  for _, n in ipairs(names) do if not here[n] then away[#away + 1] = n end end
+  if #members == 0 then settings.away:SetText('You are not in a group. In one, its members are listed here to tick.')
+  elseif #away > 0 then settings.away:SetText('On the council but not in the group: ' .. table.concat(away, ', '))
+  else settings.away:SetText('') end
+  -- what follows the list sits right under it, and the window is as tall as that takes
+  local y = -224 - math.ceil(math.min(#members, 40) / MEMBER_COLS) * 20
+  settings.away:ClearAllPoints(); settings.away:SetPoint('TOPLEFT', 14, y - 4)
+  settings.name:ClearAllPoints(); settings.name:SetPoint('TOPLEFT', 20, y - 26)
+  settings.hint:ClearAllPoints(); settings.hint:SetPoint('TOPLEFT', 14, y - 52)
+  SIZE.settings[1], SIZE.settings[2] = #members > 0 and 640 or 470, 40 - y + 80
 end
 
 -- ---------------------------------------------------------------- the window

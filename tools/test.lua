@@ -393,4 +393,35 @@ check(#lines == 5 and lines[5]:find('^Awarded to: Raider30 %(.-%), Raider29 %(.-
 lines = {}; NS.tooltipLines(tip, 999); check(#lines == 0, 'nothing on an item nobody got and no guide lists')
 ProblemLootcouncilDB.tooltip = false; lines = {}; NS.tooltipLines(tip, 3); check(#lines == 0, 'and nothing with the tooltip lines turned off')
 
+-- the council is ticked from the members of the group
+ProblemLootcouncilDB.council = { Zed = true }
+local function tickOf(name) for i = 1, 40 do local c = _G['ProblemLootcouncilCouncilTick' .. i]; if c:IsShown() and c.who == name then return c end end end
+local function ticks() local k = 0; for i = 1, 40 do if _G['ProblemLootcouncilCouncilTick' .. i]:IsShown() then k = k + 1 end end; return k end
+MOCK.roster = nil; MOCK.click('Settings')
+check(ticks() == 0 and MOCK.findLike('FontString', '^You are not in a group') ~= nil and ProblemLootcouncilFrame.width == 470, 'alone there is no one to tick')
+MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 1, 'WARRIOR' }, { 'Cara-Mock', 0, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Dan', 0, 'MAGE' } }
+MOCK.fire('GROUP_ROSTER_UPDATE')
+check(ticks() == 5 and ProblemLootcouncilFrame.width == 640, 'in a raid every member has a tick box')
+local first = ProblemLootcouncilCouncilTick1
+check(first.who == 'Tester' and first:GetChecked() == true and not first:IsEnabled(), 'the player comes first, ticked for good')
+check(ProblemLootcouncilCouncilTick2.who == 'Bob' and ProblemLootcouncilCouncilTick3.who == 'Cara' and ProblemLootcouncilCouncilTick5.who == 'Lead', 'the others by name, without their realm')
+check(tickOf('Bob'):GetChecked() == false and tickOf('Bob'):IsEnabled(), 'someone not on the council is not ticked')
+check(MOCK.findLike('FontString', '^On the council but not in the group: Zed$') ~= nil, 'a council member who is not here is named apart')
+local bob = tickOf('Bob'); bob:SetChecked(true); bob.scripts.OnClick(bob)
+check(ProblemLootcouncilDB.council.Bob == true and MOCK.findLike('FontString', '^The session leader, Bob, Zed$') ~= nil, 'a tick puts a member on the saved council')
+ProblemLootcouncilSettingsName:SetText('dan'); MOCK.click('Add'); check(tickOf('Dan'):GetChecked() == true, 'a name added by hand is ticked in the list')
+bob:SetChecked(false); bob.scripts.OnClick(bob); check(ProblemLootcouncilDB.council.Bob == nil and ProblemLootcouncilDB.council.Dan == true, 'and a tick taken away takes the member off it')
+MOCK.roster[2][2], MOCK.roster[1][2] = 2, 0
+MOCK.sent = {}; slash('start item:12640')
+check(NS.isCouncil('Dan') and NS.isCouncil('Zed') and not NS.isCouncil('Bob') and not NS.isCouncil('Cara'), 'the next session has the ticked council')
+tickOf('Cara'):SetChecked(true); tickOf('Cara').scripts.OnClick(tickOf('Cara'))
+check(ProblemLootcouncilDB.council.Cara == true and not NS.isCouncil('Cara'), 'a tick during a session waits for the next one')
+slash('end')
+MOCK.click('Settings')
+local height = ProblemLootcouncilFrame.height
+for i = 6, 40 do MOCK.roster[i] = { 'Raider' .. i, 0, 'WARRIOR' } end
+MOCK.click('Settings'); MOCK.fire('GROUP_ROSTER_UPDATE')
+check(ticks() == 40 and ProblemLootcouncilFrame.height == height + 160, 'a full raid is four columns of ten, in a taller window')
+MOCK.roster = nil; MOCK.fire('GROUP_ROSTER_UPDATE'); check(ticks() == 0, 'and the list empties when the group is gone')
+
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

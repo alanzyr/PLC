@@ -124,6 +124,33 @@ function V.isLeader(name)
   return false
 end
 
+-- everyone in the raid or party, the player first and the rest by name: { name, class }
+function V.groupMembers()
+  local list, seen = {}, {}
+  local function add(name, class)
+    name = short(name)
+    if name and not seen[name] then seen[name] = true; list[#list + 1] = { name = name, class = class } end
+  end
+  if IsInRaid() then
+    for i = 1, GetNumGroupMembers() do
+      local n, _, _, _, _, class = GetRaidRosterInfo(i)
+      add(n, class)
+    end
+  elseif V.channel() then
+    add(UnitName('player'), V.myClass())
+    for i = 1, 4 do
+      local n = UnitName('party' .. i)
+      if n then local _, class = UnitClass('party' .. i); add(n, class) end
+    end
+  end
+  local me = V.me()
+  table.sort(list, function(a, b)
+    if (a.name == me) ~= (b.name == me) then return a.name == me end
+    return a.name < b.name
+  end)
+  return list
+end
+
 function V.send(...)
   local msg = table.concat({ ... }, '^')
   local channel = V.channel()
@@ -537,6 +564,7 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     V.receive(b, d)
   elseif event == 'GROUP_ROSTER_UPDATE' then
     if V.channel() then V.endTest() end
+    changed()
   elseif event == 'LOOT_OPENED' then
     V.lootOpened()
   elseif event == 'GET_ITEM_INFO_RECEIVED' and V.session then

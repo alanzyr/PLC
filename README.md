@@ -43,7 +43,7 @@ The addon has one window with three tabs: **Session**, **History** and **Setting
 | Vote, see the answers of the raid | The session leader and the saved council |
 | Answer | Everyone in the group with the addon |
 
-The council is a list of character names saved by the leader. It is sent to the group when a session opens, so a change counts from the next session.
+The council is a list of character names saved by the leader. On the Settings tab the members of the group are listed with a tick box each; a name can also be typed, for someone who is not in the group. The list is sent to the group when a session opens, so a change counts from the next session.
 
 ## Try it alone
 
@@ -58,7 +58,7 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
-- **Council**: add and remove names.
+- **Council**: tick the members of your raid or party, or add and remove a name by hand.
 - **Export history**
 
 Drag the minimap button to move it.
