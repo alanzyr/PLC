@@ -82,7 +82,10 @@ MOCK.click('Award')
 check(s.items[1].winner == 'Tester' and #ProblemLootcouncilDB.history == 1 and ProblemLootcouncilDB.history[1].resp == 3, 'the award is kept in the history')
 check(chatHas('goes to Tester %(Offspec, Wowhead: BiS') and #MOCK.said == 0, 'and printed, but not said in chat when alone')
 NS.respond(1, 1); check(s.items[1].answers.Tester.resp == 3, 'no answers after the award')
-slash('history'); check(chatHas('to Tester %(Offspec, BiS%)'), 'the history lists the award')
+check(ProblemLootcouncilHistory == nil, 'no history window until it is asked for')
+slash('history')
+check(ProblemLootcouncilHistory:IsShown() and NS.historyList()[1].to == 'Tester' and MOCK.findLike('FontString', '^1 award$') ~= nil, 'the history command opens the window with the award')
+slash('history'); check(not ProblemLootcouncilHistory:IsShown(), 'and closes it again')
 slash('add item:19325 item:13965'); check(#s.items == 5, 'items can be added')
 slash('end')
 check(NS.session == nil and not ProblemLootcouncilLoot:IsShown() and not ProblemLootcouncilBoard:IsShown(), 'the end closes the windows')
@@ -306,5 +309,24 @@ check(list[2].name == 'Tester' and list[2].gotMain == 0 and list[2].gotAll == 0,
 check(MOCK.findLike('FontString', '^2 / 3$') ~= nil and MOCK.findLike('FontString', '^0 / 0$') ~= nil and MOCK.findLike('FontString', '^Got: main / all$') ~= nil, 'the council window shows it in a column')
 NS.award(1, 'Tester'); check(NS.lootCounts().Tester.main == 1, 'an award counts from then on')
 slash('end')
+
+-- the history window
+MOCK.known = { [2] = true }
+slash('history')
+local past = NS.historyList()
+check(#past == 6 and past[1].to == 'Tester' and past[6].item == 1, 'every award, the newest first')
+check(MOCK.findLike('FontString', '^6 awards$') ~= nil and MOCK.findLike('FontString', '^no answer$') ~= nil, 'the window counts them and shows an award without an answer')
+check(#NS.historyList('  BO ') == 3 and #NS.historyList('item2') == 1 and #NS.historyList('nobody') == 0, 'the search takes a winner or an item name, in any case')
+local search = ProblemLootcouncilHistorySearch
+search:SetText('bob'); search.scripts.OnTextChanged(search)
+check(MOCK.findLike('FontString', '^3 of 6 awards$') ~= nil, 'typing in the search box narrows the list')
+search:SetText(''); search.scripts.OnTextChanged(search)
+for i = 1, 30 do ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = 100 + i, item = 12640, to = 'Raider' .. i, resp = 2, guide = 'warrior/arms', rank = 'BiS' } end
+slash('history'); slash('history')
+check(MOCK.findLike('FontString', '^Showing 1%-18 of 36') ~= nil, 'a long history says how much is shown')
+ProblemLootcouncilHistory.scripts.OnMouseWheel(ProblemLootcouncilHistory, -1); check(MOCK.findLike('FontString', '^Showing 2%-19 of 36') ~= nil, 'the wheel moves it')
+ProblemLootcouncilExport:Hide(); MOCK.click('Export'); check(ProblemLootcouncilExport:IsShown(), 'the history window opens the export')
+slash('settings'); MOCK.click('History'); check(not ProblemLootcouncilHistory:IsShown(), 'the settings window has a History button')
+MOCK.click('History'); check(ProblemLootcouncilHistory:IsShown(), 'which opens it again')
 
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

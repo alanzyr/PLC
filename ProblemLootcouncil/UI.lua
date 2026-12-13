@@ -306,6 +306,8 @@ local function buildSettings()
   councilHint:SetText('A character name. Changes count from the next session you open.')
   local out = button(settings, 'Export history', 120, function() V.export() end)
   out:SetPoint('BOTTOMRIGHT', -12, 10)
+  local past = button(settings, 'History', 90, function() V.history() end)
+  past:SetPoint('RIGHT', out, 'LEFT', -6, 0)
 end
 
 local function refreshSettings()
@@ -320,6 +322,97 @@ end
 function V.settings()
   if not settings then buildSettings() end
   settings:SetShown(not settings:IsShown())
+  V.refresh()
+end
+
+-- ---------------------------------------------------------------- the history window
+local history
+local HROWS = 18            -- awards shown at once; the mouse wheel moves the list
+local hOffset, hFilter = 0, ''
+local HCOLS = { { 'Date', 84 }, { 'Item', 250 }, { 'Winner', 110 }, { 'Answer', 100 }, { 'Spec', 140 }, { 'Wowhead', 120 } }
+local historyRows = {}
+
+local function historyRow(i)
+  if historyRows[i] then return historyRows[i] end
+  local r = CreateFrame('Frame', nil, history)
+  r:SetSize(804, 19)
+  r:SetPoint('TOPLEFT', 12, -84 - (i - 1) * 20)
+  r.cells = {}
+  local x = 0
+  for n, col in ipairs(HCOLS) do
+    r.cells[n] = label(r, nil, col[2] - (n == 2 and 26 or 6))
+    r.cells[n]:SetPoint('LEFT', x + (n == 2 and 20 or 0), 0)
+    if r.cells[n].SetWordWrap then r.cells[n]:SetWordWrap(false) end
+    x = x + col[2]
+  end
+  r.icon = itemIcon(r, 16)
+  r.icon:SetPoint('LEFT', HCOLS[1][2], 0)
+  historyRows[i] = r
+  return r
+end
+
+local function buildHistory()
+  history = window('ProblemLootcouncilHistory', 'Problem Lootcouncil - history', 828, 124 + HROWS * 20)
+  history:SetPoint('CENTER', 0, 20)
+  local find = label(history)
+  find:SetPoint('TOPLEFT', 14, -40)
+  find:SetText('Search')
+  history.search = CreateFrame('EditBox', 'ProblemLootcouncilHistorySearch', history, 'InputBoxTemplate')
+  history.search:SetSize(180, 18)
+  history.search:SetPoint('TOPLEFT', 64, -37)
+  history.search:SetAutoFocus(false)
+  history.search:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
+  history.search:SetScript('OnEnterPressed', function(self) self:ClearFocus() end)
+  history.search:SetScript('OnTextChanged', function(self) hFilter = self:GetText() or ''; hOffset = 0; V.refresh() end)
+  history.count = label(history, nil, 520)
+  history.count:SetPoint('LEFT', history.search, 'RIGHT', 12, 0)
+  local x = 12
+  for _, col in ipairs(HCOLS) do
+    local h = label(history, 'GameFontNormalSmall', col[2] - 6)
+    h:SetPoint('TOPLEFT', x, -66)
+    h:SetText(col[1])
+    x = x + col[2]
+  end
+  history.more = label(history, nil, 500)
+  history.more:SetPoint('BOTTOMLEFT', 12, 14)
+  local out = button(history, 'Export', 90, function() V.export() end)
+  out:SetPoint('BOTTOMRIGHT', -12, 10)
+  history:EnableMouseWheel(true)
+  history:SetScript('OnMouseWheel', function(_, delta) hOffset = math.max(0, hOffset - delta); V.refresh() end)
+end
+
+local function refreshHistory()
+  local all = #ProblemLootcouncilDB.history
+  local list = V.historyList(hFilter)
+  hOffset = math.max(0, math.min(hOffset, #list - HROWS))
+  for i = 1, HROWS do
+    local h = list[i + hOffset]
+    local r = historyRow(i)
+    if h then
+      local _, link, icon = V.item(h.item)
+      local g = V.guide(h.guide)
+      r.icon.id = h.item
+      r.icon.tex:SetTexture(icon or 'Interface\\Icons\\INV_Misc_QuestionMark')
+      r.cells[1]:SetText(date('%Y-%m-%d', h.t))
+      r.cells[2]:SetText(link)
+      r.cells[3]:SetText(h.to)
+      r.cells[4]:SetText(V.RESPONSES[h.resp] or 'no answer')
+      r.cells[5]:SetText(g and g.name or '')
+      r.cells[6]:SetText(h.guide and V.rankText(h.guide, h.item) or '')
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+  if all == 0 then history.count:SetText('Nothing has been awarded yet.')
+  elseif #list == all then history.count:SetText(all .. (all == 1 and ' award' or ' awards'))
+  else history.count:SetText(#list .. ' of ' .. all .. ' awards') end
+  history.more:SetText(#list > HROWS and ('Showing ' .. (hOffset + 1) .. '-' .. math.min(hOffset + HROWS, #list) .. ' of ' .. #list .. '. Scroll for more.') or '')
+end
+
+function V.history()
+  if not history then buildHistory() end
+  history:SetShown(not history:IsShown())
   V.refresh()
 end
 
@@ -355,6 +448,7 @@ end
 -- ---------------------------------------------------------------- shared
 function V.refresh()
   if settings then refreshSettings() end
+  if history and history:IsShown() then refreshHistory() end
   if loot then refreshLoot() end
   if board then refreshBoard() end
 end

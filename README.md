@@ -75,11 +75,13 @@ Right-click the minimap button to open the windows of the session again. Drag it
 | `/plc spec` | Move to the next guide of your class |
 | `/plc announce` | Say awards in group chat, on or off |
 | `/plc minimap` | Show or hide the minimap button |
-| `/plc history` | The last ten awards |
+| `/plc history` | The history window: every award, with a search on player or item |
 | `/plc export` | Every award as text to copy into a spreadsheet |
 | `/plc test` | A session on your own with a made-up raid and the loot of a raid boss |
 
-## Export
+## History and export
+
+`/plc history` opens the history window: every award this player has seen, newest first, with the date, item, winner, answer, spec and Wowhead rank. Type in the search box to see only one player or one item. Awards of a test session are not kept.
 
 `/plc export` opens a window with the whole history selected. Press Ctrl+C and paste it into a spreadsheet. There is one award per line, with the columns separated by tabs: date, time, item id, item, winner, answer, spec and Wowhead rank.
 

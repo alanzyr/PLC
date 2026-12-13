@@ -385,6 +385,19 @@ local function hookTooltips()
   end
 end
 
+-- ---------------------------------------------------------------- history
+-- the awards, newest first; with a filter only those whose winner or item name holds that text
+function V.historyList(filter)
+  filter = strtrim(filter or ''):lower()
+  local list = {}
+  for i = #ProblemLootcouncilDB.history, 1, -1 do
+    local h = ProblemLootcouncilDB.history[i]
+    local name = getItemInfo(h.item) or ''
+    if filter == '' or h.to:lower():find(filter, 1, true) or name:lower():find(filter, 1, true) then list[#list + 1] = h end
+  end
+  return list
+end
+
 -- ---------------------------------------------------------------- export
 -- the whole history as text for a spreadsheet: one award per line, columns separated by tabs
 function V.exportText()
@@ -411,7 +424,7 @@ local function help()
   V.print('/plc council add Name, council remove Name, council list')
   V.print('/plc spec - the Wowhead guide your ranks are read from')
   V.print('/plc announce - say awards in group chat, on or off')
-  V.print('/plc history - the last ten awards')
+  V.print('/plc history - the window with every award')
   V.print('/plc export - every award as text to copy into a spreadsheet')
   V.print('/plc test - a session on your own with a made-up raid and the loot of a raid boss')
 end
@@ -469,13 +482,7 @@ local function command(text)
     ProblemLootcouncilDB.announce = not ProblemLootcouncilDB.announce
     V.print('Awards are ' .. (ProblemLootcouncilDB.announce and 'said in group chat.' or 'not said in group chat.'))
     changed()
-  elseif verb == 'history' then
-    local h = ProblemLootcouncilDB.history
-    if #h == 0 then V.print('Nothing has been awarded yet.') end
-    for i = math.max(1, #h - 9), #h do
-      local _, link = V.item(h[i].item)
-      V.print(date('%Y-%m-%d', h[i].t) .. ' ' .. link .. ' to ' .. h[i].to .. ' (' .. (V.RESPONSES[h[i].resp] or 'no answer') .. (h[i].rank and (', ' .. h[i].rank) or '') .. ')')
-    end
+  elseif verb == 'history' then V.history()
   elseif verb == 'export' then V.export()
   elseif verb == 'minimap' then
     ProblemLootcouncilDB.minimap = ProblemLootcouncilDB.minimap == false
