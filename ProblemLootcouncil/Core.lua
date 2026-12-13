@@ -276,6 +276,49 @@ function V.candidates(idx)
   return list
 end
 
+-- ---------------------------------------------------------------- the test session
+-- Alone: the loot of one raid boss, picked at random, and a made-up raid of one player for every guide. They
+-- answer by what Wowhead says of the item for their spec, and two of them sit on the council and vote.
+-- Nothing is sent: a player who is alone has no one to send to.
+V.TEST_NAMES = { 'Brakka', 'Thunzel', 'Morwick', 'Aldrea', 'Sunhilde', 'Garrow', 'Fenmar', 'Lystra', 'Quillon', 'Vexa', 'Shadeleaf', 'Nimbrel',
+  'Oswin', 'Hallowen', 'Umbrix', 'Stormgar', 'Totemo', 'Rainsong', 'Mystrel', 'Pyrelle', 'Frostine', 'Hexabel', 'Grimlow', 'Cindra',
+  'Moonfeather', 'Clawdia', 'Bearnard', 'Leafa' }
+local TEST_NOTES = { 'last piece I need', 'replaces a blue', 'only if no one else wants it', 'have waited since week one', 'big upgrade' }
+
+function V.testSession()
+  if V.channel() then return V.print('The test runs on your own: leave the group first.') end
+  local boss = V.RAID_LOOT[math.random(#V.RAID_LOOT)]
+  local pool, list = {}, {}
+  for i, id in ipairs(boss) do pool[i] = id end
+  for _ = 1, math.min(4, #pool) do list[#list + 1] = table.remove(pool, math.random(#pool)) end
+  V.start(list)
+  local s = V.session
+  if not s then return end
+  V.print('Test session: the loot of ' .. boss.boss .. ' in ' .. boss.raid .. ', with a made-up raid. Nothing is sent to anyone.')
+  local council = { V.TEST_NAMES[1], V.TEST_NAMES[13] }
+  for _, name in ipairs(council) do s.council[name] = true end
+  for idx, item in ipairs(s.items) do
+    for i, g in ipairs(V.GUIDES) do
+      local tier, resp = V.rank(g.key, item.id), nil
+      if tier and tier <= 2 then resp = 1
+      elseif tier and tier <= 4 then resp = 2
+      else
+        for _, other in ipairs(V.guidesFor(g.class)) do if V.rank(other.key, item.id) then resp = 3 end end
+      end
+      -- a few who could use it pass, and so do a few of those who cannot; the rest of those say nothing
+      if math.random(resp and 10 or 6) == 1 then resp = 4 end
+      if resp then
+        local note = (resp == 1 and math.random(4) == 1) and TEST_NOTES[math.random(#TEST_NOTES)] or ''
+        H.RESP(V.TEST_NAMES[i], s.id, idx, resp, g.key, g.class, '', note)
+      end
+    end
+    local list = V.candidates(idx)
+    for _, voter in ipairs(council) do
+      if #list > 0 then H.VOTE(voter, s.id, idx, list[math.random(math.min(2, #list))].name, '1') end
+    end
+  end
+end
+
 -- ---------------------------------------------------------------- loot
 -- The leader or master looter opens a corpse or chest in a group: its items of the chosen quality go into a
 -- session, a new one or the one this player already leads. Each dropped item is taken once, however often the
@@ -353,7 +396,7 @@ local function help()
   V.print('/plc announce - say awards in group chat, on or off')
   V.print('/plc history - the last ten awards')
   V.print('/plc export - every award as text to copy into a spreadsheet')
-  V.print('/plc test - a session on your own, to try the windows')
+  V.print('/plc test - a session on your own with a made-up raid and the loot of a raid boss')
 end
 
 local function linkIds(text)
@@ -423,11 +466,7 @@ local function command(text)
     V.print('The minimap button is ' .. (ProblemLootcouncilDB.minimap and 'shown.' or 'hidden. Type /plc minimap to get it back.'))
     changed()
   elseif verb == 'test' then
-    if V.channel() then return V.print('The test runs on your own: leave the group first.') end
-    local list = {}
-    for id, text in pairs(V.BIS[V.myGuide()] or {}) do if text:sub(1, 1) == '1' then list[#list + 1] = id end end
-    table.sort(list)
-    V.start({ list[1], list[2], list[3] })
+    V.testSession()
   else help() end
 end
 

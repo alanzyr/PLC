@@ -63,9 +63,9 @@ lines = {}; NS.tooltipLines(tip, 1); check(#lines == 0, 'nothing on an item no g
 
 -- alone: the whole round
 slash('start'); check(NS.session == nil and chatHas('Name the items'), 'a start without items says how')
-slash('test')
+slash('start item:12640 item:19325 item:13965')
 local s = NS.session
-check(s and #s.items == 3 and s.leader == 'Tester', 'the test opens a session of three items')
+check(s and #s.items == 3 and s.leader == 'Tester', 'alone, anyone opens a session')
 check(ProblemLootcouncilLoot:IsShown() and ProblemLootcouncilBoard:IsShown(), 'the leader sees both windows')
 check(MOCK.find('Button', 'Spec: Arms') ~= nil, 'the spec button names the guide')
 MOCK.worn = { [11] = 111, [12] = 222 }
@@ -175,7 +175,7 @@ MOCK.roster = nil; slash('auto epic'); corpse = { guid = 'Creature-5', { 20006, 
 loot(); check(NS.session == nil, 'nothing when alone')
 
 -- the note goes with the answer
-slash('test')
+slash('start item:12640 item:19325')
 s = NS.session
 local box
 for _, f in ipairs(MOCK.frames) do if f.__kind == 'EditBox' and f.parent and f.parent.note == f then box = box or f end end
@@ -185,8 +185,60 @@ MOCK.click('Mainspec')
 check(s.items[1].answers.Tester.note == 'have two pieces of the set already', 'the note is sent with the answer, without the characters a message cannot carry')
 check(NS.candidates(1)[1].note == 'have two pieces of the set already' and MOCK.findLike('FontString', '^have two pieces') ~= nil, 'the council window shows it')
 box:SetText(string.rep('x', 90)); MOCK.click('Offspec'); check(#s.items[1].answers.Tester.note == 60, 'a note is sixty characters at most')
-slash('end'); slash('test')
+slash('end'); slash('start item:12640 item:19325')
 check(box:GetText() == '', 'a new session starts with empty notes')
+slash('end')
+
+-- the test session: the loot of one raid boss and a made-up raid
+local raids, bossOf = {}, {}
+for _, b in ipairs(NS.RAID_LOOT) do
+  raids[b.raid] = true
+  check(#b >= 2 and b.boss ~= '', b.boss .. ' has loot')
+  for _, id in ipairs(b) do bossOf[id] = bossOf[id] or {}; bossOf[id][b.boss] = true end
+end
+check(#NS.RAID_LOOT == 20 and raids['The Barrow Deeps'] and raids['Hyjal Summit'] and raids["Onyxia's Lair"], 'twenty loot tables in three raids, got ' .. #NS.RAID_LOOT)
+check(#NS.TEST_NAMES == #NS.GUIDES, 'a made-up raider for every guide')
+local made = {}
+for i, name in ipairs(NS.TEST_NAMES) do check(not made[name] and #name <= 12 and name ~= 'Tester', name .. ' is a name of its own'); made[name] = NS.GUIDES[i] end
+MOCK.sent, MOCK.said = {}, {}
+local answers, votes, kinds = 0, 0, {}
+for round = 1, 40 do
+  slash('test')
+  s = NS.session
+  check(s and s.leader == 'Tester' and #s.items >= 2 and #s.items <= 4, 'round ' .. round .. ': a session of two to four items')
+  local boss
+  for b in pairs(bossOf[s.items[1].id]) do
+    local all = true
+    for _, item in ipairs(s.items) do if not bossOf[item.id][b] then all = false end end
+    if all then boss = b end
+  end
+  check(boss ~= nil, 'round ' .. round .. ': the items are the loot of one boss')
+  local ids = {}
+  for _, item in ipairs(s.items) do check(not ids[item.id], 'round ' .. round .. ': no item twice'); ids[item.id] = true end
+  check(NS.isCouncil('Brakka') and NS.isCouncil('Oswin') and NS.isCouncil('Tester') and not NS.isCouncil('Leafa'), 'two of the made-up raiders are on the council')
+  for idx, item in ipairs(s.items) do
+    for name, a in pairs(item.answers) do
+      answers = answers + 1; kinds[a.resp] = true
+      local g = made[name]
+      check(g and a.guide == g.key and a.class == g.class, name .. ' answers with the spec that is theirs')
+      local tier = NS.rank(a.guide, item.id)
+      if a.resp == 1 then check(tier and tier <= 2, name .. ' says Mainspec on what Wowhead calls best in slot or great') end
+      if a.resp == 2 then check(tier == 3 or tier == 4, name .. ' says Minor upgrade on what Wowhead calls good or an option') end
+      if a.resp == 3 then check(tier == nil or tier == 5, name .. ' says Offspec on what only another spec of the class is ranked for') end
+    end
+    for voter, candidate in pairs(item.votes) do
+      votes = votes + 1
+      check((voter == 'Brakka' or voter == 'Oswin') and item.answers[candidate] ~= nil, 'a made-up council member votes for someone who answered')
+    end
+  end
+  check(ProblemLootcouncilLoot:IsShown() and ProblemLootcouncilBoard:IsShown(), 'both windows open')
+  slash('end')
+end
+check(answers > 200 and votes > 40 and kinds[1] and kinds[2] and kinds[3] and kinds[4], 'the made-up raid gives all four answers and votes, got ' .. answers .. ' answers and ' .. votes .. ' votes')
+check(#MOCK.sent == 0 and #MOCK.said == 0 and chatHas('Test session: the loot of .* in '), 'nothing leaves the player, and the chat says whose loot it is')
+slash('test'); MOCK.click('Mainspec'); check(NS.session.items[1].answers.Tester.resp == 1, 'the player answers among them')
+local before = #ProblemLootcouncilDB.history
+NS.award(1, NS.candidates(1)[1].name); check(#ProblemLootcouncilDB.history == before + 1 and #MOCK.said == 0, 'and awards, without a word in chat')
 slash('end')
 
 -- the settings window

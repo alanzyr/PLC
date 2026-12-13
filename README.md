@@ -41,7 +41,9 @@ The data covers 28 guides, one per spec, with Feral split into cat and bear. It 
 
 The council is a list of character names saved by the leader. It is sent to the group when a session opens, so a change counts from the next session.
 
-Alone, outside a group, you can run a whole session by yourself with `/plc test`.
+## Try it alone
+
+`/plc test`, outside a group, opens a session with the loot of one raid boss picked at random from The Barrow Deeps, Hyjal Summit and Onyxia's Lair. A made-up raid of 28 players, one for every spec, answers by what Wowhead says of each item for their spec, and two of them vote as council members. You answer, vote and award as the leader. Nothing is sent to anyone, and awards are not said in chat.
 
 ## Settings
 
@@ -75,7 +77,7 @@ Right-click the minimap button to open the windows of the session again. Drag it
 | `/plc minimap` | Show or hide the minimap button |
 | `/plc history` | The last ten awards |
 | `/plc export` | Every award as text to copy into a spreadsheet |
-| `/plc test` | A session on your own, to try the windows |
+| `/plc test` | A session on your own with a made-up raid and the loot of a raid boss |
 
 ## Export
 
@@ -100,7 +102,8 @@ Copy the folder `ProblemLootcouncil` into `World of Warcraft\_forever_\Interface
 | --- | --- |
 | `node tools/check.js` | Runs the addon and its checks (`tools/test.lua`) in a stand-in for the game |
 | `node tools/parse-dump.js <date>` | Turns the text read from Wowhead's guide pages (`tools/wowhead/dump-<date>*.json`) into `tools/wowhead/bis-<date>.json` |
-| `node tools/gen-bis.js <date>` | Writes `ProblemLootcouncil/Data.lua` from that file |
+| `node tools/parse-loot.js <date>` | Turns the loot read from Wowhead's raid guides (`tools/wowhead/dump-loot-<date>.json`) into `tools/wowhead/raid-loot-<date>.json` |
+| `node tools/gen-bis.js <date>` | Writes `ProblemLootcouncil/Data.lua` from those two files |
 | `node mockup/make-icon.js 1` | Writes `mockup/logo.png` and `ProblemLootcouncil/icon.tga` from logo draft 1 |
 
 The checks need the folder `addon/tools` of the Ret Sim addon next to this one, for the Lua runner and the game stand-in.

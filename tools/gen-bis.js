@@ -53,6 +53,13 @@ for (const k of keys) {
   rows += ids.length; ids.forEach(i => all.add(i));
   out.push('  ["' + k + '"] = { ' + ids.map(i => '[' + i + ']="' + best[i][0] + best[i][1] + '"').join(', ') + ' },');
 }
+out.push('}');
+// the loot of the raids, boss by boss, for the test session (see parse-loot.js)
+const NOT_A_BOSS = /fragments/i;
+const loot = JSON.parse(fs.readFileSync(path.join(__dirname, 'wowhead', 'raid-loot-' + date + '.json'), 'utf8')).filter(g => !NOT_A_BOSS.test(g.boss) && g.items.length >= 2);
+out.push('-- V.RAID_LOOT: the raids of WoW: Forever boss by boss, the item ids after the names', 'V.RAID_LOOT = {');
+for (const g of loot) out.push('  { raid = "' + g.raid.replace(/"/g, '') + '", boss = "' + g.boss.replace(/"/g, '') + '", ' + g.items.map(i => i.id).join(', ') + ' },');
 out.push('}', '');
+console.log('raid bosses', loot.length, '| their items', loot.reduce((a, g) => a + g.items.length, 0));
 fs.writeFileSync(path.join(__dirname, '..', 'ProblemLootcouncil', 'Data.lua'), out.join('\n'));
 console.log('guides', keys.length, '| item ranks', rows, '| items', all.size);
