@@ -138,12 +138,12 @@ end
 
 -- ---------------------------------------------------------------- the council window
 local boardRows = {}
-local COLS = { { 'Name', 110 }, { 'Answer', 90 }, { 'Spec', 90 }, { 'Wowhead', 120 }, { 'Wears now', 230 }, { 'Votes', 40 }, { 'Note', 200 } }
+local COLS = { { 'Name', 110 }, { 'Answer', 90 }, { 'Spec', 90 }, { 'Wowhead', 120 }, { 'Got: main / all', 96 }, { 'Wears now', 230 }, { 'Votes', 40 }, { 'Note', 200 } }
 
 local function boardRow(i)
   if boardRows[i] then return boardRows[i] end
   local r = CreateFrame('Frame', nil, board)
-  r:SetSize(1030, 20)
+  r:SetSize(1126, 20)
   r:SetPoint('TOPLEFT', 12, -112 - (i - 1) * 21)
   r.cells = {}
   local x = 0
@@ -169,7 +169,7 @@ local function step(by)
 end
 
 local function buildBoard()
-  board = window('ProblemLootcouncilBoard', 'Problem Lootcouncil - council', 1060, 160 + ROWS * 21)
+  board = window('ProblemLootcouncilBoard', 'Problem Lootcouncil - council', 1156, 160 + ROWS * 21)
   board:SetPoint('CENTER', 200, -60)
   board.prev = button(board, '<', 24, function() step(-1) end); board.prev:SetPoint('TOPLEFT', 12, -36)
   board.next = button(board, '>', 24, function() step(1) end); board.next:SetPoint('LEFT', board.prev, 'RIGHT', 2, 0)
@@ -219,9 +219,10 @@ local function refreshBoard()
       r.cells[2]:SetText(V.RESPONSES[c.resp])
       r.cells[3]:SetText(g and g.name or '?')
       r.cells[4]:SetText(V.rankText(c.guide, item.id))
-      r.cells[5]:SetText(wornText(c.worn))
-      r.cells[6]:SetText(tostring(c.votes))
-      r.cells[7]:SetText(c.note or '')
+      r.cells[5]:SetText(c.gotMain .. ' / ' .. c.gotAll)        -- awards before this session: Mainspec / all
+      r.cells[6]:SetText(wornText(c.worn))
+      r.cells[7]:SetText(tostring(c.votes))
+      r.cells[8]:SetText(c.note or '')
       r.vote:SetText(c.voted and 'Unvote' or 'Vote')
       r.vote:SetShown(not item.winner)
       r.award:SetShown(leader and not item.winner)

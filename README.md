@@ -10,7 +10,7 @@ This is an early version (0.1.0). It has been run in a stand-in for the game, no
 
 1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand: `/plc start` and shift-click the items.
 2. Everyone with the addon gets the loot window and answers on each item: **Mainspec**, **Minor upgrade**, **Offspec** or **Pass**. A short note can go with the answer.
-3. Council members get the council window. It lists the answers on one item at a time, best first: by answer, then by Wowhead rank. Each council member has one vote per item.
+3. Council members get the council window. It lists the answers on one item at a time, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
 4. The leader clicks **Award**. The award is said in group chat and kept in the history.
 
 More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
@@ -85,6 +85,7 @@ Right-click the minimap button to open the windows of the session again. Drag it
 
 ## What it does not do
 
+- It does not share the history. Each player keeps the awards they were present for, so the count of earlier awards is only complete for someone who was at every raid.
 - It does not hand out the item. The leader still gives it to the winner with the game's own loot window or a trade.
 - It does not see players without the addon. They cannot answer.
 - It does not keep a session across a reload or a disconnect.

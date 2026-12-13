@@ -260,15 +260,29 @@ end
 function V.award(idx, name) if leading() then V.send('AWARD', V.session.id, idx, name) end end
 function V.finish() if leading() then V.send('END', V.session.id) end end
 
+-- what each player was awarded before, from the history of this player: { name = { main = Mainspec awards, all = every award } }
+function V.lootCounts()
+  local counts = {}
+  for _, h in ipairs(ProblemLootcouncilDB.history) do
+    local c = counts[h.to] or { main = 0, all = 0 }
+    counts[h.to] = c
+    c.all = c.all + 1
+    if h.resp == 1 then c.main = c.main + 1 end
+  end
+  return counts
+end
+
 -- the answers on an item, best first: by answer, then by Wowhead rank, then by name
 function V.candidates(idx)
   local item, list = V.session.items[idx], {}
+  local counts = V.lootCounts()
   for name, a in pairs(item.answers) do
     local tier, label = V.rank(a.guide, item.id)
     local votes = 0
     for _, c in pairs(item.votes) do if c == name then votes = votes + 1 end end
     list[#list + 1] = { name = name, resp = a.resp, guide = a.guide, class = a.class, worn = a.worn, note = a.note,
-      tier = tier or 9, label = label, votes = votes, voted = item.votes[V.me()] == name }
+      tier = tier or 9, label = label, votes = votes, voted = item.votes[V.me()] == name,
+      gotMain = counts[name] and counts[name].main or 0, gotAll = counts[name] and counts[name].all or 0 }
   end
   table.sort(list, function(a, b)
     if a.resp ~= b.resp then return a.resp < b.resp end

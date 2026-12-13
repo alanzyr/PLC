@@ -291,4 +291,20 @@ slash('settings'); MOCK.click('Export history'); check(ProblemLootcouncilExport:
 ProblemLootcouncilDB.history = {}; slash('export')
 check(ProblemLootcouncilExportBox:GetText() == rows[1] and MOCK.findLike('FontString', '^Nothing has been awarded yet') ~= nil, 'an empty history is only the heading')
 
+-- what each candidate got before
+ProblemLootcouncilDB.history = { { t = 1, item = 1, to = 'Bob', resp = 1 }, { t = 2, item = 2, to = 'Bob', resp = 1 }, { t = 3, item = 3, to = 'Bob', resp = 3 },
+  { t = 4, item = 4, to = 'Cara', resp = 2 }, { t = 5, item = 5, to = 'Zed' } }
+local got = NS.lootCounts()
+check(got.Bob.main == 2 and got.Bob.all == 3 and got.Cara.main == 0 and got.Cara.all == 1 and got.Zed.all == 1 and got.Tester == nil, 'awards are counted per player, Mainspec apart')
+slash('start item:12640')
+s = NS.session
+MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', table.concat({ 'RESP', s.id, '1', '1', 'warrior/arms', 'WARRIOR', '', '' }, '^'), 'RAID', 'Bob')
+NS.respond(1, 1)
+list = NS.candidates(1)
+check(list[1].name == 'Bob' and list[1].gotMain == 2 and list[1].gotAll == 3, 'a candidate carries what they got before')
+check(list[2].name == 'Tester' and list[2].gotMain == 0 and list[2].gotAll == 0, 'and nothing for someone new')
+check(MOCK.findLike('FontString', '^2 / 3$') ~= nil and MOCK.findLike('FontString', '^0 / 0$') ~= nil and MOCK.findLike('FontString', '^Got: main / all$') ~= nil, 'the council window shows it in a column')
+NS.award(1, 'Tester'); check(NS.lootCounts().Tester.main == 1, 'an award counts from then on')
+slash('end')
+
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'
