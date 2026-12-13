@@ -154,7 +154,7 @@ end
 function V.send(...)
   local msg = table.concat({ ... }, '^')
   local channel = V.channel()
-  if V.session and V.session.test then channel = nil end        -- a test session never leaves this player
+  if V.session and V.session.test and V.session.alone then channel = nil end        -- a test started alone never leaves this player
   if channel then C_ChatInfo.SendAddonMessage(V.PREFIX, msg, channel) else V.receive(msg, V.me()) end
 end
 
@@ -254,18 +254,22 @@ local function sendIds(kind, sid, list)
   end
 end
 
-function V.start(list)
-  if #list == 0 then return V.print('Name the items: /plc start and shift-click each item.') end
-  if not V.isLeader(V.me()) then return V.print('Only the group leader or master looter can open a session.') end
-  if V.session and V.session.test then V.session = nil end      -- a real session never grows out of a test
-  local sid = tostring(time()) .. math.random(100, 999)
-  sendIds('START', sid, list)
+local function sendCouncil(sid)
   local names, len = {}, 0
   for name in pairs(ProblemLootcouncilDB.council) do
     if len + #name > 200 then V.send('COUNCIL', sid, table.concat(names, ',')); names, len = {}, 0 end
     names[#names + 1] = name; len = len + #name + 1
   end
   if #names > 0 then V.send('COUNCIL', sid, table.concat(names, ',')) end
+end
+
+function V.start(list)
+  if #list == 0 then return V.print('Name the items: /plc start and shift-click each item.') end
+  if not V.isLeader(V.me()) then return V.print('Only the group leader or master looter can open a session.') end
+  if V.session and V.session.test then V.session = nil end      -- a real session never grows out of a test
+  local sid = tostring(time()) .. math.random(100, 999)
+  sendIds('START', sid, list)
+  sendCouncil(sid)
 end
 
 function V.add(list)
@@ -330,48 +334,87 @@ V.TEST_NAMES = { 'Brakka', 'Thunzel', 'Morwick', 'Aldrea', 'Sunhilde', 'Garrow',
   'Moonfeather', 'Clawdia', 'Bearnard', 'Leafa' }
 local TEST_NOTES = { 'last piece I need', 'replaces a blue', 'only if no one else wants it', 'have waited since week one', 'big upgrade' }
 
--- A test session is over the moment the player is in a group: its made-up raiders, answers and votes go with it,
--- so that none of it can end up in a session of the real raid.
+-- A test started alone is over the moment the player is in a group: its made-up raiders, answers and votes go with
+-- it. A test started in a group stays, for everyone in it.
 function V.endTest()
-  if not (V.session and V.session.test) then return end
+  if not (V.session and V.session.test and V.session.alone) then return end
   V.session = nil
   V.print('The test session ended: you are in a group now.')
   changed()
 end
 
+-- A test session is a kind of its own (TEST, not START), so that a live session can never hold made-up raiders:
+-- their answers and votes (FAKES) are only taken into a session that is a test, and only from the one who opened it.
+function H.TEST(from, sid, list)
+  if not V.isLeader(from) or not sid then return end
+  if V.session and not V.session.test then return end           -- a test never takes the place of a live session
+  V.session = { id = sid, leader = from, items = {}, test = true, alone = not V.channel(),
+    council = { [from] = true, [V.TEST_NAMES[1]] = true, [V.TEST_NAMES[13]] = true } }
+  addItems(list)
+  if from ~= V.me() then V.print(from .. ' opened a test session with a made-up raid. Answer as you like: nothing is kept.') end
+  if V.open then V.open(true) end
+  changed()
+end
+
+-- answers as "raider:answer note, ..." and votes as "voter:candidate, ...", all by the number of the made-up raider
+function H.FAKES(from, sid, idx, answers, votes)
+  local s = V.session
+  local item = mine(sid) and s.test and from == s.leader and s.items[tonumber(idx)]
+  if not item then return end
+  for i, resp, note in (answers or ''):gmatch('(%d+):(%d)(%d)') do
+    local name, g = V.TEST_NAMES[tonumber(i)], V.GUIDES[tonumber(i)]
+    if name and g and V.RESPONSES[tonumber(resp)] then
+      item.answers[name] = { resp = tonumber(resp), guide = g.key, class = g.class, worn = '', note = TEST_NOTES[tonumber(note)] or '' }
+    end
+  end
+  for voter, candidate in (votes or ''):gmatch('(%d+):(%d+)') do
+    local v, c = V.TEST_NAMES[tonumber(voter)], V.TEST_NAMES[tonumber(candidate)]
+    if v and c and s.council[v] and item.answers[c] then item.votes[v] = c end
+  end
+  changed()
+end
+
 function V.testSession()
-  if V.channel() then return V.print('The test runs on your own: leave the group first.') end
+  if V.session and not V.session.test then return V.print('End the open session first: /plc end') end
+  if not V.isLeader(V.me()) then return V.print('In a group only the leader or master looter can start a test session.') end
+  V.session = nil
   local boss = V.RAID_LOOT[math.random(#V.RAID_LOOT)]
   local pool, list = {}, {}
   for i, id in ipairs(boss) do pool[i] = id end
   for _ = 1, math.min(4, #pool) do list[#list + 1] = table.remove(pool, math.random(#pool)) end
-  V.start(list)
-  local s = V.session
-  if not s then return end
-  s.test = true
-  V.print('Test session: the loot of ' .. boss.boss .. ' in ' .. boss.raid .. ', with a made-up raid. Nothing is sent to anyone.')
-  local council = { V.TEST_NAMES[1], V.TEST_NAMES[13] }
-  for _, name in ipairs(council) do s.council[name] = true end
-  for idx, item in ipairs(s.items) do
+  local sid = 'test' .. tostring(time()) .. math.random(100, 999)
+  V.send('TEST', sid, table.concat(list, ','))
+  sendCouncil(sid)
+  for idx, id in ipairs(list) do
+    local answers, ranked = {}, {}
     for i, g in ipairs(V.GUIDES) do
-      local tier, resp = V.rank(g.key, item.id), nil
+      local tier, resp = V.rank(g.key, id), nil
       if tier and tier <= 2 then resp = 1
       elseif tier and tier <= 4 then resp = 2
       else
-        for _, other in ipairs(V.guidesFor(g.class)) do if V.rank(other.key, item.id) then resp = 3 end end
+        for _, other in ipairs(V.guidesFor(g.class)) do if V.rank(other.key, id) then resp = 3 end end
       end
       -- a few who could use it pass, and so do a few of those who cannot; the rest of those say nothing
       if math.random(resp and 10 or 6) == 1 then resp = 4 end
       if resp then
-        local note = (resp == 1 and math.random(4) == 1) and TEST_NOTES[math.random(#TEST_NOTES)] or ''
-        H.RESP(V.TEST_NAMES[i], s.id, idx, resp, g.key, g.class, '', note)
+        local note = (resp == 1 and math.random(4) == 1) and math.random(#TEST_NOTES) or 0
+        answers[#answers + 1] = i .. ':' .. resp .. note
+        ranked[#ranked + 1] = { i = i, resp = resp, tier = tier or 9 }
       end
     end
-    local list = V.candidates(idx)
-    for _, voter in ipairs(council) do
-      if #list > 0 then H.VOTE(voter, s.id, idx, list[math.random(math.min(2, #list))].name, '1') end
+    table.sort(ranked, function(a, b)
+      if a.resp ~= b.resp then return a.resp < b.resp end
+      if a.tier ~= b.tier then return a.tier < b.tier end
+      return a.i < b.i
+    end)
+    local votes = {}
+    if #ranked > 0 then
+      for _, voter in ipairs({ 1, 13 }) do votes[#votes + 1] = voter .. ':' .. ranked[math.random(math.min(2, #ranked))].i end
     end
+    V.send('FAKES', sid, idx, table.concat(answers, ','), table.concat(votes, ','))
   end
+  V.print('Test session: the loot of ' .. boss.boss .. ' in ' .. boss.raid .. ', with a made-up raid. '
+    .. (V.channel() and 'Everyone in the group with the addon takes part.' or 'Nothing is sent to anyone.'))
 end
 
 -- ---------------------------------------------------------------- loot
@@ -473,7 +516,7 @@ local function help()
   V.print('/plc announce - say awards in group chat, on or off')
   V.print('/plc history - the history tab, with every award')
   V.print('/plc export - every award as text to copy into a spreadsheet')
-  V.print('/plc test - a session on your own with a made-up raid and the loot of a raid boss')
+  V.print('/plc test - a test session with a made-up raid and the loot of a raid boss, alone or with your group')
 end
 
 local function linkIds(text)

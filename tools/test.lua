@@ -134,12 +134,13 @@ from('Lead', 'END', 's1'); check(NS.session == nil and not vis(ProblemLootcounci
 
 -- a raider is taken from item to item
 from('Lead', 'START', 'adv', '12587,12640,19325')
-check(ProblemLootcouncilFrame.width == 700 and not vis(ProblemLootcouncilBoard), 'a raider gets the narrow window')
+local wide, high = ProblemLootcouncilFrame.width, ProblemLootcouncilFrame.height
+check(wide == 1140 and high == 580 and not vis(ProblemLootcouncilBoard) and MOCK.findLike('FontString', '^The council decides$') ~= nil, 'a raider sees no answers, in a window of the one size')
 MOCK.click('Pass'); check(NS.session.items[1].answers.Tester.resp == 4 and MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'after an answer the next item that waits is shown')
 ProblemLootcouncilItem3.scripts.OnClick(ProblemLootcouncilItem3); MOCK.click('Offspec')
 check(NS.session.items[3].answers.Tester.resp == 3 and MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'from the last item round to the one still waiting')
 MOCK.click('Pass'); check(MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'and it stays when nothing waits')
-from('Lead', 'COUNCIL', 'adv', 'Tester'); check(ProblemLootcouncilFrame.width == 1240 and vis(ProblemLootcouncilBoard), 'a council member gets the wide one')
+from('Lead', 'COUNCIL', 'adv', 'Tester'); check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilBoard), 'a council member sees them, in a window of the same size')
 ProblemLootcouncilItem1.scripts.OnClick(ProblemLootcouncilItem1); MOCK.click('Mainspec'); check(MOCK.findLike('FontString', '^Item 1 of 3') ~= nil, 'and stays on the item when answering')
 MOCK.click('Settings'); from('Lead', 'ADD', 'adv', '13965'); check(vis(ProblemLootcouncilSettings) and #NS.session.items == 4, 'more loot does not pull an open window off its tab')
 from('Lead', 'END', 'adv'); check(vis(ProblemLootcouncilSettings), 'and the end of the session leaves that tab open')
@@ -268,6 +269,57 @@ check(#ProblemLootcouncilDB.history == before and #MOCK.said == 0, 'a test award
 slash('end'); slash('start item:12640'); NS.respond(1, 1); NS.award(1, 'Tester')
 check(#ProblemLootcouncilDB.history == before + 1, 'the session after a test is kept as usual')
 slash('end')
+
+-- a test session in a group: the group takes part, next to the made-up raid
+local function marked() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') then return vis(f) end end end
+ProblemLootcouncilDB.announce = true
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0, 'WARRIOR' } }
+MOCK.sent, MOCK.said = {}, {}
+local kept = #ProblemLootcouncilDB.history
+slash('test')
+s = NS.session
+check(s and s.test and not s.alone and s.leader == 'Tester' and #s.items >= 2 and marked(), 'the leader opens a test session for the group')
+local fakes, made = 0, 0
+for _, m in ipairs(MOCK.sent) do
+  check(not m:find('^START') and not m:find('^ADD') and not m:find('^RESP') and not m:find('^VOTE'), 'no message of a live session carries a test: ' .. m:sub(1, 20))
+  if m:find('^FAKES') then fakes = fakes + 1 end
+end
+check(MOCK.sent[1]:find('^TEST%^test%d+%^[%d,]+$') and fakes == #s.items, 'sent as a test, with the made-up answers item by item')
+for _, item in ipairs(s.items) do for name in pairs(item.answers) do made = made + 1 end end
+check(NS.isCouncil('Brakka') and NS.isCouncil('Oswin') and chatHas('Everyone in the group with the addon takes part'), 'with the made-up council, and the chat says who takes part')
+from('Bob', 'RESP', s.id, '1', '1', 'warrior/arms', 'WARRIOR', '', '')
+check(s.items[1].answers.Bob.resp == 1, 'a member of the group answers among the made-up raiders')
+MOCK.fire('GROUP_ROSTER_UPDATE'); check(NS.session == s, 'a change of the group does not end a test of the group')
+NS.award(1, 'Bob')
+check(s.items[1].winner == 'Bob' and #ProblemLootcouncilDB.history == kept and #MOCK.said == 0, 'its awards are not kept and not said in chat')
+corpse = { guid = 'Creature-10', { 20010, 4 } }
+loot()
+s = NS.session
+check(s and not s.test and #s.items == 1 and next(s.items[1].answers) == nil and not NS.isCouncil('Brakka') and not marked(), 'loot during a test of the group opens a live session without any of it')
+slash('test'); check(NS.session == s and chatHas('End the open session first'), 'and a test waits until the live session is over')
+slash('end')
+-- as a member of the group
+MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+slash('test'); check(NS.session == nil and chatHas('In a group only the leader'), 'only the leader starts a test in a group')
+from('Bob', 'TEST', 't0', '12640'); check(NS.session == nil, 'and a test from anyone else is ignored')
+from('Lead', 'TEST', 't1', '12640,12587')
+s = NS.session
+check(s and s.test and not s.alone and s.leader == 'Lead' and #s.items == 2 and marked() and chatHas('Lead opened a test session'), 'a test of the leader arrives, marked as one')
+check(NS.isCouncil('Brakka') and NS.isCouncil('Oswin') and NS.isCouncil('Lead') and not NS.isCouncil('Tester'), 'with its made-up council')
+from('Bob', 'FAKES', 't1', '1', '1:10', ''); check(next(s.items[1].answers) == nil, 'made-up answers are only taken from the one who opened it')
+from('Lead', 'FAKES', 't1', '1', '1:10,2:23,13:40,99:10,3:90', '1:2,13:2,5:1')
+local fa = s.items[1].answers
+check(fa.Brakka and fa.Brakka.resp == 1 and fa.Brakka.guide == 'warrior/arms' and fa.Brakka.class == 'WARRIOR' and fa.Brakka.note == '', 'a made-up raider answers with the spec that is theirs')
+check(fa.Thunzel.resp == 2 and fa.Thunzel.note == 'only if no one else wants it' and fa.Oswin.resp == 4 and fa.Morwick == nil, 'notes come along, and what cannot be read is left out')
+check(s.items[1].votes.Brakka == 'Thunzel' and s.items[1].votes.Oswin == 'Thunzel' and s.items[1].votes.Quillon == nil, 'the made-up council votes, and no one else of them')
+MOCK.sent = {}; MOCK.click('Mainspec')
+check(fa.Tester and fa.Tester.resp == 1 and MOCK.sent[1]:find('^RESP%^t1'), 'the player answers in it, to the group')
+from('Lead', 'END', 't1'); check(NS.session == nil, 'the leader ends it')
+from('Lead', 'START', 'live2', '12640'); from('Lead', 'FAKES', 'live2', '1', '1:10,2:23', '1:2')
+check(next(NS.session.items[1].answers) == nil and next(NS.session.items[1].votes) == nil, 'made-up answers are never taken into a live session')
+from('Lead', 'TEST', 't2', '12587'); check(NS.session.id == 'live2' and not NS.session.test, 'and a test never takes the place of a live session')
+from('Lead', 'END', 'live2')
+MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}; ProblemLootcouncilDB.announce = false
 
 -- nothing of a test session reaches a live one
 ProblemLootcouncilDB.announce = true
@@ -398,10 +450,10 @@ ProblemLootcouncilDB.council = { Zed = true }
 local function tickOf(name) for i = 1, 40 do local c = _G['ProblemLootcouncilCouncilTick' .. i]; if c:IsShown() and c.who == name then return c end end end
 local function ticks() local k = 0; for i = 1, 40 do if _G['ProblemLootcouncilCouncilTick' .. i]:IsShown() then k = k + 1 end end; return k end
 MOCK.roster = nil; MOCK.click('Settings')
-check(ticks() == 0 and MOCK.findLike('FontString', '^You are not in a group') ~= nil and ProblemLootcouncilFrame.width == 470, 'alone there is no one to tick')
+check(ticks() == 0 and MOCK.findLike('FontString', '^You are not in a group') ~= nil and ProblemLootcouncilFrame.width == 1140, 'alone there is no one to tick')
 MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 1, 'WARRIOR' }, { 'Cara-Mock', 0, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Dan', 0, 'MAGE' } }
 MOCK.fire('GROUP_ROSTER_UPDATE')
-check(ticks() == 5 and ProblemLootcouncilFrame.width == 640, 'in a raid every member has a tick box')
+check(ticks() == 5 and ProblemLootcouncilFrame.width == 1140, 'in a raid every member has a tick box')
 local first = ProblemLootcouncilCouncilTick1
 check(first.who == 'Tester' and first:GetChecked() == true and not first:IsEnabled(), 'the player comes first, ticked for good')
 check(ProblemLootcouncilCouncilTick2.who == 'Bob' and ProblemLootcouncilCouncilTick3.who == 'Cara' and ProblemLootcouncilCouncilTick5.who == 'Lead', 'the others by name, without their realm')
@@ -421,7 +473,10 @@ MOCK.click('Settings')
 local height = ProblemLootcouncilFrame.height
 for i = 6, 40 do MOCK.roster[i] = { 'Raider' .. i, 0, 'WARRIOR' } end
 MOCK.click('Settings'); MOCK.fire('GROUP_ROSTER_UPDATE')
-check(ticks() == 40 and ProblemLootcouncilFrame.height == height + 160, 'a full raid is four columns of ten, in a taller window')
+check(ticks() == 40 and ProblemLootcouncilFrame.height == height, 'a full raid is four columns of ten, in a window of the same size')
+for _, key in ipairs({ 'History', 'Settings', 'Session' }) do
+  MOCK.click(key); check(ProblemLootcouncilFrame.width == 1140 and ProblemLootcouncilFrame.height == 580, 'the ' .. key .. ' tab does not change the size of the window')
+end
 MOCK.roster = nil; MOCK.fire('GROUP_ROSTER_UPDATE'); check(ticks() == 0, 'and the list empties when the group is gone')
 
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

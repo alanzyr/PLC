@@ -33,7 +33,7 @@ The data covers 28 guides, one per spec, with Feral split into cat and bear. It 
 
 ## One window
 
-The addon has one window with three tabs: **Session**, **History** and **Settings**. A tab replaces what the window shows; nothing opens on top of it. Click the minimap button to open or close it, and press Escape to close it. It opens by itself when a session starts and closes when the session ends.
+The addon has one window with three tabs: **Session**, **History** and **Settings**. A tab replaces what the window shows; nothing opens on top of it, and the window keeps its size. Click the minimap button to open or close it, and press Escape to close it. It opens by itself when a session starts and closes when the session ends.
 
 ## Who can do what
 
@@ -45,9 +45,14 @@ The addon has one window with three tabs: **Session**, **History** and **Setting
 
 The council is a list of character names saved by the leader. On the Settings tab the members of the group are listed with a tick box each; a name can also be typed, for someone who is not in the group. The list is sent to the group when a session opens, so a change counts from the next session.
 
-## Try it alone
+## Try it out
 
-`/plc test`, outside a group, opens a session with the loot of one raid boss picked at random from The Barrow Deeps, Hyjal Summit and Onyxia's Lair. A made-up raid of 28 players, one for every spec, answers by what Wowhead says of each item for their spec, and two of them vote as council members. You answer, vote and award as the leader. Nothing is sent to anyone, awards are not said in chat, and they are not kept in the history. The session is marked as a test in the window. It ends the moment you are in a group, and a real session never takes over its made-up raiders, answers or votes.
+`/plc test` opens a test session with the loot of one raid boss picked at random from The Barrow Deeps, Hyjal Summit and Onyxia's Lair. A made-up raid of 28 players, one for every spec, answers by what Wowhead says of each item for their spec, and two of them vote as council members. The window marks the session as a test, awards are not said in chat, and nothing of it is kept in the history.
+
+- **Alone**: you answer, vote and award as the leader. Nothing is sent to anyone, and the test ends the moment you are in a group.
+- **In a group**: the leader or master looter starts it, and everyone in the group with the addon gets the same test session. They answer for real next to the made-up raiders, so you can try the addon together before a raid.
+
+A test is a session of its own kind. A real session never takes over its made-up raiders, answers or votes: loot or `/plc start` during a test opens a clean session, and a test cannot start while a real session is open.
 
 ## Settings
 
@@ -81,7 +86,7 @@ Drag the minimap button to move it.
 | `/plc minimap` | Show or hide the minimap button |
 | `/plc history` | The history tab: every award, with a search on player or item |
 | `/plc export` | Every award as text to copy into a spreadsheet |
-| `/plc test` | A session on your own with a made-up raid and the loot of a raid boss |
+| `/plc test` | A test session with a made-up raid and the loot of a raid boss, alone or with your group |
 
 ## History and export
 

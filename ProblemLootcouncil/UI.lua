@@ -1,15 +1,19 @@
--- Problem Lootcouncil: the window. There is one window, with three tabs.
+-- Problem Lootcouncil: the window. There is one window, of one size, with three tabs.
 --   Session:  the items on the left; on the right the chosen item with the answer buttons and, for council members,
 --             the answers of the raid with votes and the award.
 --   History:  every award, with a search; the same tab shows the history as text to copy.
---   Settings: loot detection, chat, tooltips, minimap button, spec and the council.
--- Nothing opens a second window: a tab replaces what the window shows.
+--   Settings: loot detection, chat, tooltips, minimap button and spec on the left, the council on the right.
+-- Nothing opens a second window, and a tab does not change the size of the window: it replaces what is shown.
 local _, V = ...
 
+local WIDTH, HEIGHT = 1140, 580
 local ROWS, ITEM_ROWS, HROWS = 14, 11, 18       -- candidates, items and awards shown at once; the mouse wheel moves a list
-local LEFT = 270                                -- width of the item list
-local SIZE = { council = { 1240, 560 }, raider = { 700, 560 }, history = { 840, 560 }, settings = { 470, 420 } }
+local LEFT = 262                                -- width of the item list
 local TABS = { { 'session', 'Session' }, { 'history', 'History' }, { 'settings', 'Settings' } }
+local WHITE = 'Interface\\Buttons\\WHITE8X8'
+local EDGE = 'Interface\\Tooltips\\UI-Tooltip-Border'
+local QUESTION = 'Interface\\Icons\\INV_Misc_QuestionMark'
+local GOLD = { 1, 0.82, 0 }
 
 local main, session, board, history, export, settings
 local tabButtons = {}
@@ -20,7 +24,7 @@ local hOffset, hFilter, exporting = 0, '', false
 -- ---------------------------------------------------------------- parts
 local function button(parent, text, w, onClick)
   local b = CreateFrame('Button', nil, parent, 'UIPanelButtonTemplate')
-  b:SetSize(w, 20)
+  b:SetSize(w, 22)
   b:SetText(text)
   b:SetScript('OnClick', onClick)
   return b
@@ -34,9 +38,61 @@ local function label(parent, font, w)
   return s
 end
 
+local function fill(parent, r, g, b, a, layer)
+  local t = parent:CreateTexture(nil, layer or 'BACKGROUND')
+  t:SetColorTexture(r, g, b, a)
+  return t
+end
+
+-- an area of its own inside the window: a darker ground, a thin edge and a heading
+local function box(parent, name, title)
+  local f = CreateFrame('Frame', name, parent, BackdropTemplateMixin and 'BackdropTemplate' or nil)
+  if f.SetBackdrop then
+    f:SetBackdrop({ bgFile = WHITE, edgeFile = EDGE, edgeSize = 12, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+    f:SetBackdropColor(0.07, 0.07, 0.08, 0.9)
+    f:SetBackdropBorderColor(0.42, 0.37, 0.25, 1)
+  end
+  if title then
+    f.title = label(f, 'GameFontNormal')
+    f.title:SetPoint('TOPLEFT', 12, -10)
+    f.title:SetText(title)
+  end
+  return f
+end
+
+-- the heading of a table and the line under it
+local function columns(parent, cols, x, y)
+  for _, col in ipairs(cols) do
+    local h = label(parent, 'GameFontNormalSmall', col[2] - 6)
+    h:SetPoint('TOPLEFT', x, y)
+    h:SetText(col[1])
+    x = x + col[2]
+  end
+  local rule = fill(parent, GOLD[1], GOLD[2], GOLD[3], 0.35, 'ARTWORK')
+  rule:SetPoint('TOPLEFT', 10, y - 15)
+  rule:SetPoint('TOPRIGHT', -10, y - 15)
+  rule:SetHeight(1)
+end
+
+-- a row of a table: every second one a shade lighter
+local function tableRow(parent, i, cols, w, h, x, y)
+  local r = CreateFrame('Frame', nil, parent)
+  r:SetSize(w, h)
+  r:SetPoint('TOPLEFT', x, y - (i - 1) * (h + 1))
+  if i % 2 == 0 then local s = fill(r, 1, 1, 1, 0.04); s:SetAllPoints(r) end
+  r.cells = {}
+  local cx = 4
+  for n, col in ipairs(cols) do
+    r.cells[n] = label(r, nil, col[2] - 6)
+    r.cells[n]:SetPoint('LEFT', cx, 0)
+    cx = cx + col[2]
+  end
+  return r, cx
+end
+
 local function editBox(parent, name, w, letters)
   local e = CreateFrame('EditBox', name, parent, 'InputBoxTemplate')
-  e:SetSize(w, 18)
+  e:SetSize(w, 20)
   e:SetAutoFocus(false)
   if letters then e:SetMaxLetters(letters) end
   e:SetScript('OnEscapePressed', function(self) self:ClearFocus() end)
@@ -58,6 +114,7 @@ local function itemIcon(parent, size)
   b:SetSize(size, size)
   b.tex = b:CreateTexture(nil, 'ARTWORK')
   b.tex:SetAllPoints(b)
+  b.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   b:SetScript('OnEnter', itemTooltip)
   b:SetScript('OnLeave', hideTooltip)
   return b
@@ -65,7 +122,7 @@ end
 
 local function panel(name)
   local p = CreateFrame('Frame', name, main)
-  p:SetPoint('TOPLEFT', 0, -40)
+  p:SetPoint('TOPLEFT', 0, -46)
   p:SetPoint('BOTTOMRIGHT', 0, 0)
   p:Hide()
   return p
@@ -83,11 +140,9 @@ local function wornText(worn)
   return table.concat(parts, ' ')
 end
 
-local QUESTION = 'Interface\\Icons\\INV_Misc_QuestionMark'
-
 -- ---------------------------------------------------------------- the session tab
 local itemRows, boardRows = {}, {}
-local COLS = { { 'Name', 100 }, { 'Answer', 86 }, { 'Spec', 86 }, { 'Wowhead', 110 }, { 'Got: main / all', 96 }, { 'Wears now', 150 }, { 'Votes', 36 }, { 'Note', 130 } }
+local COLS = { { 'Name', 100 }, { 'Answer', 86 }, { 'Spec', 86 }, { 'Wowhead', 110 }, { 'Got: main / all', 96 }, { 'Wears now', 100 }, { 'Votes', 36 }, { 'Note', 86 } }
 
 local function select(idx)
   shownItem, offset = idx, 0
@@ -111,108 +166,119 @@ local function buildSession()
   session = panel('ProblemLootcouncilLoot')
 
   -- without a session
-  session.idle = label(session, 'GameFontHighlight', 640)
-  session.idle:SetPoint('TOPLEFT', 16, -12)
-  session.idle:SetText('No session is open. It opens when the group leader or master looter loots a boss.')
-  session.test = button(session, 'Start a test session', 170, function() V.testSession() end)
-  session.test:SetPoint('TOPLEFT', 16, -38)
+  session.idle = box(session, nil, 'No session is open')
+  session.idle:SetPoint('TOPLEFT', 10, -4)
+  session.idle:SetPoint('BOTTOMRIGHT', -10, 10)
+  local why = label(session.idle, 'GameFontHighlight', 900)
+  why:SetPoint('TOPLEFT', 12, -36)
+  why:SetText('A session opens by itself when the group leader or master looter loots a boss.')
+  local how = label(session.idle, nil, 900)
+  how:SetPoint('TOPLEFT', 12, -56)
+  how:SetText('The leader can also open one by hand: /plc start, and shift-click the items.')
+  session.test = button(session.idle, 'Start a test session', 170, function() V.testSession() end)
+  session.test:SetPoint('TOPLEFT', 12, -84)
+  session.testHint = label(session.idle, nil, 700)
+  session.testHint:SetPoint('LEFT', session.test, 'RIGHT', 10, 0)
+  session.testHint:SetText('The loot of a raid boss and a made-up raid, to try the window. Nothing is kept.')
 
   -- the items
-  session.list = CreateFrame('Frame', nil, session)
+  session.list = box(session, nil, 'Loot')
   session.list:SetPoint('TOPLEFT', 10, -4)
-  session.list:SetSize(LEFT, ITEM_ROWS * 42)
+  session.list:SetSize(LEFT, 520)
   session.list:EnableMouseWheel(true)
   session.list:SetScript('OnMouseWheel', function(_, delta) itemOffset = math.max(0, itemOffset - delta); V.refresh() end)
   for i = 1, ITEM_ROWS do
     local r = CreateFrame('Button', 'ProblemLootcouncilItem' .. i, session.list)
-    r:SetSize(LEFT, 40)
-    r:SetPoint('TOPLEFT', 0, -(i - 1) * 42)
-    r.chosen = r:CreateTexture(nil, 'BACKGROUND')
+    r:SetSize(LEFT - 12, 40)
+    r:SetPoint('TOPLEFT', 6, -26 - (i - 1) * 41)
+    r.chosen = fill(r, GOLD[1], GOLD[2], GOLD[3], 0.2)
     r.chosen:SetAllPoints(r)
-    r.chosen:SetColorTexture(1, 0.82, 0, 0.18)
+    r.hover = fill(r, 1, 1, 1, 0.07)
+    r.hover:SetAllPoints(r)
+    r.hover:Hide()
     r.tex = r:CreateTexture(nil, 'ARTWORK')
     r.tex:SetSize(34, 34)
     r.tex:SetPoint('LEFT', 3, 0)
-    r.name = label(r, 'GameFontHighlight', LEFT - 48); r.name:SetPoint('TOPLEFT', 42, -5)
-    r.state = label(r, nil, LEFT - 48); r.state:SetPoint('TOPLEFT', 42, -22)
+    r.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    r.name = label(r, 'GameFontHighlight', LEFT - 60); r.name:SetPoint('TOPLEFT', 42, -5)
+    r.state = label(r, nil, LEFT - 60); r.state:SetPoint('TOPLEFT', 42, -22)
     r:SetScript('OnClick', function(self) select(self.idx) end)
-    r:SetScript('OnEnter', itemTooltip)
-    r:SetScript('OnLeave', hideTooltip)
+    r:SetScript('OnEnter', function(self) self.hover:Show(); itemTooltip(self) end)
+    r:SetScript('OnLeave', function(self) self.hover:Hide(); hideTooltip() end)
     itemRows[i] = r
   end
-  session.moreItems = label(session, nil, LEFT)
-  session.moreItems:SetPoint('BOTTOMLEFT', 12, 14)
-  session.testMark = label(session, 'GameFontNormal', LEFT)
-  session.testMark:SetPoint('BOTTOMLEFT', 12, 32)
+  session.testMark = label(session.list, 'GameFontNormalSmall', LEFT - 24)
+  session.testMark:SetPoint('BOTTOMLEFT', 12, 22)
   session.testMark:SetText('|cffff4040Test session|r: a made-up raid')
+  session.moreItems = label(session.list, nil, LEFT - 24)
+  session.moreItems:SetPoint('BOTTOMLEFT', 12, 8)
 
   -- the chosen item
-  local d = CreateFrame('Frame', nil, session)
-  d:SetPoint('TOPLEFT', LEFT + 24, -4)
-  d:SetPoint('BOTTOMRIGHT', -12, 0)
+  local d = box(session)
+  d:SetPoint('TOPLEFT', LEFT + 20, -4)
+  d:SetPoint('TOPRIGHT', -10, -4)
+  d:SetHeight(134)
   session.detail = d
-  d.icon = itemIcon(d, 40); d.icon:SetPoint('TOPLEFT', 0, 0)
-  d.item = label(d, 'GameFontHighlight', 880); d.item:SetPoint('TOPLEFT', 48, 0)
-  d.rank = label(d, nil, 880); d.rank:SetPoint('TOPLEFT', 48, -16)
-  d.info = label(d, nil, 880); d.info:SetPoint('TOPLEFT', 48, -30)
+  d.icon = itemIcon(d, 40); d.icon:SetPoint('TOPLEFT', 12, -12)
+  d.item = label(d, 'GameFontNormalLarge', 760); d.item:SetPoint('TOPLEFT', 62, -10)
+  d.rank = label(d, 'GameFontHighlight', 760); d.rank:SetPoint('TOPLEFT', 62, -30)
+  d.info = label(d, nil, 760); d.info:SetPoint('TOPLEFT', 62, -46)
   d.buttons = {}
   for n, text in ipairs(V.RESPONSES) do
-    local b = button(d, text, n == 2 and 96 or 70, function()
+    local b = button(d, text, n == 2 and 104 or 80, function()
       session.note:ClearFocus()
       V.respond(shownItem, n, session.note:GetText())
       nextUnanswered()
     end)
-    b:SetPoint('TOPLEFT', ({ 0, 72, 170, 242 })[n], -52)
+    b:SetPoint('TOPLEFT', 12 + ({ 0, 84, 192, 276 })[n], -70)
     d.buttons[n] = b
   end
-  d.noteLabel = label(d); d.noteLabel:SetPoint('TOPLEFT', 0, -82); d.noteLabel:SetText('Note')
-  session.note = editBox(session, nil, 274, 60)       -- a note the council reads next to the answer; sent with the answer
-  session.note:SetPoint('TOPLEFT', d, 'TOPLEFT', 38, -79)
+  d.noteLabel = label(d, 'GameFontHighlight'); d.noteLabel:SetPoint('TOPLEFT', 386, -75); d.noteLabel:SetText('Note')
+  session.note = editBox(session, nil, 250, 60)       -- a note the council reads next to the answer; sent with the answer
+  session.note:SetPoint('TOPLEFT', d, 'TOPLEFT', 428, -71)
   d.spec = button(d, 'Spec', 180, function() V.nextGuide(); V.refresh() end)
-  d.spec:SetPoint('TOPLEFT', 0, -106)
-  d.specHint = label(d, nil, 220)
+  d.spec:SetPoint('TOPLEFT', 12, -100)
+  d.specHint = label(d, nil, 300)
   d.specHint:SetPoint('LEFT', d.spec, 'RIGHT', 8, 0)
   d.specHint:SetText('Your Wowhead guide. Click to change.')
+  d.done = label(d, 'GameFontNormal', 500)            -- in place of the answer buttons once the item is awarded
+  d.done:SetPoint('TOPLEFT', 12, -75)
 
-  -- the answers, for the council
-  board = CreateFrame('Frame', 'ProblemLootcouncilBoard', d)
-  board:SetPoint('TOPLEFT', 0, -140)
-  board:SetPoint('BOTTOMRIGHT', 0, 0)
-  local x = 0
-  for _, col in ipairs(COLS) do
-    local h = label(board, 'GameFontNormalSmall', col[2] - 6)
-    h:SetPoint('TOPLEFT', x, 0)
-    h:SetText(col[1])
-    x = x + col[2]
-  end
+  -- the answers: for the council
+  board = box(session, 'ProblemLootcouncilBoard', nil)
+  board:SetPoint('TOPLEFT', LEFT + 20, -144)
+  board:SetPoint('BOTTOMRIGHT', -10, 10)
+  columns(board, COLS, 14, -10)
   for i = 1, ROWS do
-    local r = CreateFrame('Frame', nil, board)
-    r:SetSize(928, 20)
-    r:SetPoint('TOPLEFT', 0, -18 - (i - 1) * 21)
-    r.cells = {}
-    local cx = 0
-    for n, col in ipairs(COLS) do
-      r.cells[n] = label(r, nil, col[2] - 6)
-      r.cells[n]:SetPoint('LEFT', cx, 0)
-      cx = cx + col[2]
-    end
+    local r, cx = tableRow(board, i, COLS, 828, 20, 10, -30)
     r.vote = button(r, 'Vote', 60, function() V.vote(shownItem, r.candidate) end)
     r.vote:SetPoint('LEFT', cx, 0)
     r.award = button(r, 'Award', 60, function() V.award(shownItem, r.candidate) end)
-    r.award:SetPoint('LEFT', cx + 64, 0)
+    r.award:SetPoint('LEFT', cx + 62, 0)
     boardRows[i] = r
   end
-  board.empty = label(board, nil, 600); board.empty:SetPoint('TOPLEFT', 0, -22)
-  board.more = label(board, nil, 500); board.more:SetPoint('BOTTOMLEFT', 0, 14)
+  board.empty = label(board, 'GameFontHighlight', 600); board.empty:SetPoint('TOPLEFT', 14, -36)
+  board.more = label(board, nil, 500); board.more:SetPoint('BOTTOMLEFT', 14, 14)
   board.finish = button(board, 'End session', 110, function() V.finish() end)
-  board.finish:SetPoint('BOTTOMRIGHT', 0, 10)
+  board.finish:SetPoint('BOTTOMRIGHT', -10, 10)
   board:EnableMouseWheel(true)
   board:SetScript('OnMouseWheel', function(_, delta) offset = math.max(0, offset - delta); V.refresh() end)
+
+  -- and for everyone else, in the same place
+  session.waiting = box(session, nil, 'The council decides')
+  session.waiting:SetPoint('TOPLEFT', LEFT + 20, -144)
+  session.waiting:SetPoint('BOTTOMRIGHT', -10, 10)
+  local wait = label(session.waiting, 'GameFontHighlight', 780)
+  wait:SetPoint('TOPLEFT', 12, -36)
+  wait:SetText('Answer on each item in the list. The council sees the answers and awards the items.')
+  session.waitState = label(session.waiting, nil, 780)
+  session.waitState:SetPoint('TOPLEFT', 12, -58)
 end
 
-local function refreshItems(s, g)
+local function refreshItems(s)
   itemOffset = math.max(0, math.min(itemOffset, #s.items - ITEM_ROWS))
-  local me = V.me()
+  local me, waiting = V.me(), 0
+  for _, item in ipairs(s.items) do if not item.winner and not item.answers[me] then waiting = waiting + 1 end end
   for i = 1, ITEM_ROWS do
     local idx = i + itemOffset
     local item, r = s.items[idx], itemRows[i]
@@ -231,7 +297,9 @@ local function refreshItems(s, g)
       r:Hide()
     end
   end
+  session.list.title:SetText('Loot (' .. #s.items .. ')')
   session.moreItems:SetText(#s.items > ITEM_ROWS and ('Items ' .. (itemOffset + 1) .. '-' .. (itemOffset + ITEM_ROWS) .. ' of ' .. #s.items .. '. Scroll for more.') or '')
+  session.waitState:SetText(waiting == 0 and '|cff33ff99You have answered on every item.|r' or ('|cffff8040' .. waiting .. (waiting == 1 and ' item waits' or ' items wait') .. ' for your answer.|r'))
 end
 
 local function refreshBoard(s, item)
@@ -269,10 +337,8 @@ local function refreshSession()
   if not s then
     if sessionId and tab == 'session' then main:Hide() end      -- the session ended: its window closes
     sessionId = nil
-    session.idle:Show(); session.test:SetShown(not V.channel())
-    session.list:Hide(); session.detail:Hide(); session.note:Hide(); board:Hide()
-    session.moreItems:SetText('')
-    session.testMark:Hide()
+    session.idle:Show(); session.test:SetShown(V.isLeader(V.me())); session.testHint:SetShown(V.isLeader(V.me()))
+    session.list:Hide(); session.detail:Hide(); session.note:Hide(); board:Hide(); session.waiting:Hide()
     return
   end
   if sessionId ~= s.id then                                      -- a new session starts at its first item
@@ -280,13 +346,12 @@ local function refreshSession()
     session.note:SetText('')
   end
   if shownItem > #s.items then shownItem = 1 end
-  session.idle:Hide(); session.test:Hide()
-  session.testMark:SetShown(s.test == true)
+  session.idle:Hide()
   session.list:Show(); session.detail:Show()
+  session.testMark:SetShown(s.test == true)
+  refreshItems(s)
 
   local g = V.guide(V.myGuide())
-  refreshItems(s, g)
-
   local item, d = s.items[shownItem], session.detail
   local _, link, icon = V.item(item.id)
   d.icon.id = item.id
@@ -297,82 +362,72 @@ local function refreshSession()
   d.info:SetText(bis ~= '' and ('Best in slot for: ' .. bis) or 'No Wowhead guide calls this best in slot.')
   for _, b in ipairs(d.buttons) do b:SetShown(not item.winner) end
   d.noteLabel:SetShown(not item.winner); session.note:SetShown(not item.winner)
+  d.done:SetShown(item.winner ~= nil)
+  d.done:SetText(item.winner and ('|cff33ff99Awarded to ' .. item.winner .. '.|r') or '')
   d.spec:SetText('Spec: ' .. (g and g.name or 'none'))
 
   local council = V.isCouncil(V.me())
-  board:SetShown(council)
+  board:SetShown(council); session.waiting:SetShown(not council)
   if council then refreshBoard(s, item) end
 end
 
 -- ---------------------------------------------------------------- the history tab
 local historyRows = {}
-local HCOLS = { { 'Date', 84 }, { 'Item', 250 }, { 'Winner', 110 }, { 'Answer', 100 }, { 'Spec', 140 }, { 'Wowhead', 120 } }
+local HCOLS = { { 'Date', 100 }, { 'Item', 340 }, { 'Winner', 150 }, { 'Answer', 130 }, { 'Spec', 170 }, { 'Wowhead', 180 } }
 
 local function buildHistory()
   history = panel('ProblemLootcouncilHistory')
-  local find = label(history)
-  find:SetPoint('TOPLEFT', 16, -7)
+  local find = label(history, 'GameFontHighlight')
+  find:SetPoint('TOPLEFT', 18, -10)
   find:SetText('Search')
-  history.search = editBox(history, 'ProblemLootcouncilHistorySearch', 180)
-  history.search:SetPoint('TOPLEFT', 66, -4)
+  history.search = editBox(history, 'ProblemLootcouncilHistorySearch', 200)
+  history.search:SetPoint('TOPLEFT', 76, -6)
   history.search:SetScript('OnTextChanged', function(self) hFilter = self:GetText() or ''; hOffset = 0; V.refresh() end)
-  history.count = label(history, nil, 400)
-  history.count:SetPoint('LEFT', history.search, 'RIGHT', 12, 0)
+  history.count = label(history, 'GameFontHighlight', 400)
+  history.count:SetPoint('LEFT', history.search, 'RIGHT', 14, 0)
 
-  history.list = CreateFrame('Frame', nil, history)
-  history.list:SetPoint('TOPLEFT', 14, -34)
-  history.list:SetPoint('BOTTOMRIGHT', -14, 40)
-  local x = 0
-  for _, col in ipairs(HCOLS) do
-    local h = label(history.list, 'GameFontNormalSmall', col[2] - 6)
-    h:SetPoint('TOPLEFT', x, 0)
-    h:SetText(col[1])
-    x = x + col[2]
-  end
+  history.list = box(history)
+  history.list:SetPoint('TOPLEFT', 10, -34)
+  history.list:SetPoint('BOTTOMRIGHT', -10, 42)
+  columns(history.list, HCOLS, 14, -10)
   for i = 1, HROWS do
-    local r = CreateFrame('Frame', nil, history.list)
-    r:SetSize(804, 19)
-    r:SetPoint('TOPLEFT', 0, -18 - (i - 1) * 20)
-    r.cells = {}
-    local cx = 0
-    for n, col in ipairs(HCOLS) do
-      r.cells[n] = label(r, nil, col[2] - (n == 2 and 26 or 6))
-      r.cells[n]:SetPoint('LEFT', cx + (n == 2 and 20 or 0), 0)
-      cx = cx + col[2]
-    end
+    local r = tableRow(history.list, i, HCOLS, 1100, 20, 10, -30)
+    r.cells[2]:ClearAllPoints()
+    r.cells[2]:SetPoint('LEFT', 4 + HCOLS[1][2] + 22, 0)
+    r.cells[2]:SetWidth(HCOLS[2][2] - 28)
     r.icon = itemIcon(r, 16)
-    r.icon:SetPoint('LEFT', HCOLS[1][2], 0)
+    r.icon:SetPoint('LEFT', 4 + HCOLS[1][2], 0)
     historyRows[i] = r
   end
   history:EnableMouseWheel(true)
   history:SetScript('OnMouseWheel', function(_, delta) hOffset = math.max(0, hOffset - delta); V.refresh() end)
   history.more = label(history, nil, 500)
-  history.more:SetPoint('BOTTOMLEFT', 16, 14)
+  history.more:SetPoint('BOTTOMLEFT', 18, 18)
 
   -- the same awards as text to copy, in place of the list
-  export = CreateFrame('Frame', 'ProblemLootcouncilExport', history)
-  export:SetPoint('TOPLEFT', 14, -34)
-  export:SetPoint('BOTTOMRIGHT', -14, 40)
-  export.hint = label(export, nil, 780)
-  export.hint:SetPoint('TOPLEFT', 0, 0)
+  export = box(history, 'ProblemLootcouncilExport')
+  export:SetPoint('TOPLEFT', 10, -34)
+  export:SetPoint('BOTTOMRIGHT', -10, 42)
+  export.hint = label(export, 'GameFontHighlight', 1000)
+  export.hint:SetPoint('TOPLEFT', 14, -10)
   local scroll = CreateFrame('ScrollFrame', 'ProblemLootcouncilExportScroll', export, 'UIPanelScrollFrameTemplate')
-  scroll:SetPoint('TOPLEFT', 0, -18)
-  scroll:SetPoint('BOTTOMRIGHT', -24, 0)
+  scroll:SetPoint('TOPLEFT', 12, -32)
+  scroll:SetPoint('BOTTOMRIGHT', -32, 10)
   export.box = CreateFrame('EditBox', 'ProblemLootcouncilExportBox', scroll)
   export.box:SetMultiLine(true)
   export.box:SetFontObject(ChatFontNormal)
-  export.box:SetWidth(770)
+  export.box:SetWidth(1050)
   export.box:SetAutoFocus(false)
   export.box:SetScript('OnEscapePressed', function(self) self:ClearFocus(); exporting = false; V.refresh() end)
   scroll:SetScrollChild(export.box)
   export:Hide()
 
-  history.toggle = button(history, '', 130, function()
+  history.toggle = button(history, '', 140, function()
     exporting = not exporting
     V.refresh()
     if exporting then export.box:SetFocus(); export.box:HighlightText() end
   end)
-  history.toggle:SetPoint('BOTTOMRIGHT', -14, 10)
+  history.toggle:SetPoint('BOTTOMRIGHT', -12, 12)
 end
 
 local function refreshHistory()
@@ -420,11 +475,11 @@ local MEMBER_COLS = 4
 local AUTO_ORDER = { 'off', 'rare', 'epic' }
 local AUTO_TEXT = { off = 'Looting opens a session: never', rare = 'Looting opens a session: rare and better', epic = 'Looting opens a session: epic and better' }
 
-local function tick(name, y, text, get, set)
-  local c = CreateFrame('CheckButton', name, settings, 'UICheckButtonTemplate')
+local function tick(parent, name, y, text, get, set)
+  local c = CreateFrame('CheckButton', name, parent, 'UICheckButtonTemplate')
   c:SetSize(24, 24)
-  c:SetPoint('TOPLEFT', 12, y)
-  c.label = label(settings, 'GameFontHighlight', 380)
+  c:SetPoint('TOPLEFT', 10, y)
+  c.label = label(parent, 'GameFontHighlight', 360)
   c.label:SetPoint('LEFT', c, 'RIGHT', 4, 0)
   c.label:SetText(text)
   c.get = get
@@ -434,49 +489,61 @@ end
 
 local function buildSettings()
   settings = panel('ProblemLootcouncilSettings')
-  settings.auto = button(settings, '', 300, function()
+
+  local o = box(settings, nil, 'Options')
+  o:SetPoint('TOPLEFT', 10, -4)
+  o:SetSize(420, 520)
+  settings.auto = button(o, '', 320, function()
     for i, key in ipairs(AUTO_ORDER) do
       if key == ProblemLootcouncilDB.auto then ProblemLootcouncilDB.auto = AUTO_ORDER[i % #AUTO_ORDER + 1]; break end
     end
     V.refresh()
   end)
-  settings.auto:SetPoint('TOPLEFT', 14, -6)
-  local autoHint = label(settings, nil, 430)
-  autoHint:SetPoint('TOPLEFT', 14, -30)
+  settings.auto:SetPoint('TOPLEFT', 12, -34)
+  local autoHint = label(o, nil, 396)
+  autoHint:SetPoint('TOPLEFT', 14, -60)
   autoHint:SetText('When you loot as group leader or master looter. Click to change.')
   settings.ticks = {
-    tick('ProblemLootcouncilSettingsAnnounce', -50, 'Say awards in group chat', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
-    tick('ProblemLootcouncilSettingsTooltip', -74, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
-    tick('ProblemLootcouncilSettingsMinimap', -98, 'Minimap button', function() return ProblemLootcouncilDB.minimap ~= false end,
+    tick(o, 'ProblemLootcouncilSettingsAnnounce', -84, 'Say awards in group chat', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
+    tick(o, 'ProblemLootcouncilSettingsTooltip', -110, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
+    tick(o, 'ProblemLootcouncilSettingsMinimap', -136, 'Minimap button', function() return ProblemLootcouncilDB.minimap ~= false end,
       function(v) ProblemLootcouncilDB.minimap = v; V.updateMinimapButton() end),
   }
-  settings.spec = button(settings, 'Spec', 300, function() V.nextGuide(); V.refresh() end)
-  settings.spec:SetPoint('TOPLEFT', 14, -132)
-  local specHint = label(settings, nil, 430)
-  specHint:SetPoint('TOPLEFT', 14, -156)
+  settings.spec = button(o, 'Spec', 320, function() V.nextGuide(); V.refresh() end)
+  settings.spec:SetPoint('TOPLEFT', 12, -178)
+  local specHint = label(o, nil, 396)
+  specHint:SetPoint('TOPLEFT', 14, -204)
   specHint:SetText('The Wowhead guide the ranks of this character are read from. Click to change.')
 
-  local head = label(settings, 'GameFontNormal', 430)
-  head:SetPoint('TOPLEFT', 14, -186)
-  head:SetText('Council')
-  settings.council = label(settings, nil, 600)
-  settings.council:SetPoint('TOPLEFT', 14, -204)
+  local c = box(settings, nil, 'Council')
+  c:SetPoint('TOPLEFT', 440, -4)
+  c:SetPoint('BOTTOMRIGHT', -10, 10)
+  settings.council = label(c, 'GameFontHighlight', 660)
+  settings.council:SetPoint('TOPLEFT', 14, -34)
+  local who = label(c, nil, 660)
+  who:SetPoint('TOPLEFT', 14, -54)
+  who:SetText('Council members see every answer and vote. Whoever opens the session is always one, and awards the items.')
   -- the members of the group, to tick onto the council: four columns of ten
   settings.members = {}
   for i = 1, 40 do
-    local c = CreateFrame('CheckButton', 'ProblemLootcouncilCouncilTick' .. i, settings, 'UICheckButtonTemplate')
-    c:SetSize(20, 20)
-    c:SetPoint('TOPLEFT', 12 + ((i - 1) % MEMBER_COLS) * 152, -224 - math.floor((i - 1) / MEMBER_COLS) * 20)
-    c.label = label(settings, nil, 124)
-    c.label:SetPoint('LEFT', c, 'RIGHT', 2, 0)
-    c:SetScript('OnClick', function(self)
+    local m = CreateFrame('CheckButton', 'ProblemLootcouncilCouncilTick' .. i, c, 'UICheckButtonTemplate')
+    m:SetSize(20, 20)
+    m:SetPoint('TOPLEFT', 12 + ((i - 1) % MEMBER_COLS) * 166, -80 - math.floor((i - 1) / MEMBER_COLS) * 21)
+    m.label = label(c, nil, 138)
+    m.label:SetPoint('LEFT', m, 'RIGHT', 2, 0)
+    m:SetScript('OnClick', function(self)
       ProblemLootcouncilDB.council[self.who] = self:GetChecked() and true or nil
       V.refresh()
     end)
-    settings.members[i] = c
+    settings.members[i] = m
   end
-  settings.away = label(settings, nil, 600)
-  settings.name = editBox(settings, 'ProblemLootcouncilSettingsName', 150, 12)
+  settings.away = label(c, nil, 660)
+  settings.away:SetPoint('TOPLEFT', 14, -300)
+  local byName = label(c, 'GameFontHighlight')
+  byName:SetPoint('TOPLEFT', 14, -332)
+  byName:SetText('By name')
+  settings.name = editBox(c, 'ProblemLootcouncilSettingsName', 160, 12)
+  settings.name:SetPoint('TOPLEFT', 84, -328)
   local function edit(verb)
     local name = strtrim(settings.name:GetText() or '')
     if name == '' then return end
@@ -485,12 +552,13 @@ local function buildSettings()
     V.refresh()
   end
   settings.name:SetScript('OnEnterPressed', function() edit('add') end)
-  local add = button(settings, 'Add', 70, function() edit('add') end)
+  local add = button(c, 'Add', 70, function() edit('add') end)
   add:SetPoint('LEFT', settings.name, 'RIGHT', 8, 0)
-  local remove = button(settings, 'Remove', 70, function() edit('remove') end)
+  local remove = button(c, 'Remove', 80, function() edit('remove') end)
   remove:SetPoint('LEFT', add, 'RIGHT', 4, 0)
-  settings.hint = label(settings, nil, 430)
-  settings.hint:SetText('Or a character name. Changes count from the next session you open.')
+  local hint = label(c, nil, 660)
+  hint:SetPoint('TOPLEFT', 14, -358)
+  hint:SetText('For someone who is not in the group. Changes count from the next session you open.')
 end
 
 local function refreshSettings()
@@ -515,44 +583,65 @@ local function refreshSettings()
   end
   local away = {}
   for _, n in ipairs(names) do if not here[n] then away[#away + 1] = n end end
-  if #members == 0 then settings.away:SetText('You are not in a group. In one, its members are listed here to tick.')
+  if #members == 0 then settings.away:SetText('You are not in a group. In one, its members are listed above to tick.')
   elseif #away > 0 then settings.away:SetText('On the council but not in the group: ' .. table.concat(away, ', '))
   else settings.away:SetText('') end
-  -- what follows the list sits right under it, and the window is as tall as that takes
-  local y = -224 - math.ceil(math.min(#members, 40) / MEMBER_COLS) * 20
-  settings.away:ClearAllPoints(); settings.away:SetPoint('TOPLEFT', 14, y - 4)
-  settings.name:ClearAllPoints(); settings.name:SetPoint('TOPLEFT', 20, y - 26)
-  settings.hint:ClearAllPoints(); settings.hint:SetPoint('TOPLEFT', 14, y - 52)
-  SIZE.settings[1], SIZE.settings[2] = #members > 0 and 640 or 470, 40 - y + 80
 end
 
 -- ---------------------------------------------------------------- the window
+local function tabButton(i, key, text)
+  local b = CreateFrame('Button', nil, main)
+  b:SetSize(104, 28)
+  b:SetPoint('TOPLEFT', 256 + (i - 1) * 108, -12)
+  b.ground = fill(b, 1, 1, 1, 0.06)
+  b.ground:SetAllPoints(b)
+  b.mark = fill(b, GOLD[1], GOLD[2], GOLD[3], 1, 'ARTWORK')
+  b.mark:SetPoint('BOTTOMLEFT', 0, 0)
+  b.mark:SetPoint('BOTTOMRIGHT', 0, 0)
+  b.mark:SetHeight(2)
+  b:SetNormalFontObject('GameFontNormal')
+  b:SetHighlightFontObject('GameFontHighlight')
+  b:SetText(text)
+  b:SetScript('OnClick', function() tab = key; exporting = false; V.refresh() end)
+  tabButtons[key] = b
+end
+
 local function build()
   if main then return end
   main = CreateFrame('Frame', 'ProblemLootcouncilFrame', UIParent, BackdropTemplateMixin and 'BackdropTemplate' or nil)
-  main:SetSize(SIZE.raider[1], SIZE.raider[2])
+  main:SetSize(WIDTH, HEIGHT)
   main:SetPoint('CENTER', 0, 30)
   main:SetFrameStrata('DIALOG')
   if main.SetBackdrop then
-    main:SetBackdrop({ bgFile = 'Interface\\Tooltips\\UI-Tooltip-Background', edgeFile = 'Interface\\Tooltips\\UI-Tooltip-Border',
-      edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    main:SetBackdropColor(0, 0, 0, 0.92)
+    main:SetBackdrop({ bgFile = WHITE, edgeFile = EDGE, edgeSize = 16, insets = { left = 4, right = 4, top = 4, bottom = 4 } })
+    main:SetBackdropColor(0.02, 0.02, 0.03, 0.96)
+    main:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
   end
   main:SetMovable(true); main:EnableMouse(true); main:RegisterForDrag('LeftButton'); main:SetClampedToScreen(true)
   main:SetScript('OnDragStart', main.StartMoving)
   main:SetScript('OnDragStop', main.StopMovingOrSizing)
   main:Hide()
   table.insert(UISpecialFrames, 'ProblemLootcouncilFrame')       -- Escape closes it
+
+  -- the heading: icon, name, tabs, and a line under them
+  local head = fill(main, 0.16, 0.12, 0.06, 0.95)
+  head:SetPoint('TOPLEFT', 4, -4)
+  head:SetPoint('TOPRIGHT', -4, -4)
+  head:SetHeight(37)
+  local rule = fill(main, GOLD[1], GOLD[2], GOLD[3], 0.5, 'ARTWORK')
+  rule:SetPoint('TOPLEFT', 4, -41)
+  rule:SetPoint('TOPRIGHT', -4, -41)
+  rule:SetHeight(1)
+  local icon = main:CreateTexture(nil, 'ARTWORK')
+  icon:SetTexture('Interface\\AddOns\\ProblemLootcouncil\\icon')
+  icon:SetSize(26, 26)
+  icon:SetPoint('TOPLEFT', 12, -9)
   local title = main:CreateFontString(nil, 'OVERLAY', 'GameFontNormalLarge')
-  title:SetPoint('TOPLEFT', 12, -12)
+  title:SetPoint('TOPLEFT', 46, -14)
   title:SetText('Problem Lootcouncil')
   local close = CreateFrame('Button', nil, main, 'UIPanelCloseButton')
-  close:SetPoint('TOPRIGHT', 0, 0)
-  for i, t in ipairs(TABS) do
-    local b = button(main, t[2], 86, function() tab = t[1]; exporting = false; V.refresh() end)
-    b:SetPoint('TOPLEFT', 196 + (i - 1) * 90, -10)
-    tabButtons[t[1]] = b
-  end
+  close:SetPoint('TOPRIGHT', -2, -3)
+  for i, t in ipairs(TABS) do tabButton(i, t[1], t[2]) end
   buildSession(); buildHistory(); buildSettings()
 end
 
@@ -561,11 +650,9 @@ function V.refresh()
   refreshSession(); refreshHistory(); refreshSettings()
   session:SetShown(tab == 'session'); history:SetShown(tab == 'history'); settings:SetShown(tab == 'settings')
   for key, b in pairs(tabButtons) do
-    if key == tab then b:LockHighlight() else b:UnlockHighlight() end
+    b.mark:SetShown(key == tab)
+    b.ground:SetColorTexture(1, 1, 1, key == tab and 0.14 or 0.05)
   end
-  local size = SIZE[tab] or SIZE.raider
-  if tab == 'session' then size = (V.session and V.isCouncil(V.me())) and SIZE.council or SIZE.raider end
-  main:SetSize(size[1], size[2])
 end
 
 -- show the window on a tab
