@@ -21,7 +21,7 @@ The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a
 
 - **The council window**: the rank of the item for each candidate's own spec, and which specs it is best in slot for.
 - **The loot window**: the rank for your own spec.
-- **Item tooltips**: the rank for each spec of your class, and the other specs that have it as best in slot.
+- **Item tooltips**: the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history.
 
 The addon does not read talents. Each player picks the guide their ranks are read from, with the Spec button in the loot window or in the settings. Until then it is the first guide of the class.
 
@@ -51,7 +51,7 @@ The council is a list of character names saved by the leader. It is sent to the 
 
 - **Looting opens a session**: never, rare and better, or epic and better.
 - **Say awards in group chat**
-- **Wowhead ranks in item tooltips**
+- **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
 - **Council**: add and remove names.

@@ -329,4 +329,13 @@ ProblemLootcouncilExport:Hide(); MOCK.click('Export'); check(ProblemLootcouncilE
 slash('settings'); MOCK.click('History'); check(not ProblemLootcouncilHistory:IsShown(), 'the settings window has a History button')
 MOCK.click('History'); check(ProblemLootcouncilHistory:IsShown(), 'which opens it again')
 
+-- the tooltip names who got the item before
+ProblemLootcouncilDB.tooltip = true
+lines = {}; NS.tooltipLines(tip, 3)
+check(#lines == 1 and lines[1]:find('^Awarded to: Bob %(%d%d%d%d%-%d%d%-%d%d%)$'), 'the tooltip of an item names who was awarded it: ' .. tostring(lines[1]))
+lines = {}; NS.tooltipLines(tip, 12640)
+check(#lines == 5 and lines[5]:find('^Awarded to: Raider30 %(.-%), Raider29 %(.-%), Raider28 %(.-%), Raider27 %(.-%), Raider26 %(.-%) and 26 more$'), 'the latest five and how many more: ' .. tostring(lines[5]))
+lines = {}; NS.tooltipLines(tip, 999); check(#lines == 0, 'nothing on an item nobody got and no guide lists')
+ProblemLootcouncilDB.tooltip = false; lines = {}; NS.tooltipLines(tip, 3); check(#lines == 0, 'and nothing with the tooltip lines turned off')
+
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

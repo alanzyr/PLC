@@ -371,6 +371,15 @@ local function tooltipLines(tip, id)
   end
   local others = V.bisFor(id, class)
   if others ~= '' then tip:AddLine('Best in slot for: ' .. others, 1, 0.82, 0, true) end
+  -- who was awarded this item before, the latest first, from this player's history
+  local got, more = {}, 0
+  for i = #ProblemLootcouncilDB.history, 1, -1 do
+    local h = ProblemLootcouncilDB.history[i]
+    if h.item == id then
+      if #got < 5 then got[#got + 1] = h.to .. ' (' .. date('%Y-%m-%d', h.t) .. ')' else more = more + 1 end
+    end
+  end
+  if #got > 0 then tip:AddLine('Awarded to: ' .. table.concat(got, ', ') .. (more > 0 and (' and ' .. more .. ' more') or ''), 0.6, 0.8, 1, true) end
 end
 V.tooltipLines = tooltipLines
 

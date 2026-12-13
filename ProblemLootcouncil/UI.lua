@@ -268,7 +268,7 @@ local function buildSettings()
   autoHint:SetText('When you loot as group leader or master looter. Click to change.')
   settings.ticks = {
     tick('ProblemLootcouncilSettingsAnnounce', -84, 'Say awards in group chat', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
-    tick('ProblemLootcouncilSettingsTooltip', -108, 'Wowhead ranks in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
+    tick('ProblemLootcouncilSettingsTooltip', -108, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
     tick('ProblemLootcouncilSettingsMinimap', -132, 'Minimap button', function() return ProblemLootcouncilDB.minimap ~= false end,
       function(v) ProblemLootcouncilDB.minimap = v; V.updateMinimapButton() end),
   }
