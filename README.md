@@ -19,7 +19,7 @@ More loot during the session is added to it. The leader ends it with **End sessi
 
 The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a guide lists without a rank shows as Listed. They appear in three places:
 
-- **The answers the council sees**: the rank of the item for each candidate's own spec.
+- **The answers the council sees**: the rank of the item for each candidate's own spec. The column **BiS in slot** names the item Wowhead calls best in that slot for the candidate's spec, or says "This item" when it is the one being awarded.
 - **The chosen item**: the rank for your own spec, and which specs the item is best in slot for.
 - **Item tooltips**: the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history.
 
@@ -63,7 +63,7 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
-- **Answer buttons**: other names for Mainspec, Minor upgrade, Offspec and Pass, up to 16 characters each. Everyone in a session you open sees your names. The first still counts as the main answer in the loot count, and the last is a pass.
+- **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
 - **Council**: tick the members of your raid or party, or add and remove a name by hand.
 - **Export history**
 

@@ -54,6 +54,23 @@ for (const k of keys) {
   out.push('  ["' + k + '"] = { ' + ids.map(i => '[' + i + ']="' + best[i][0] + best[i][1] + '"').join(', ') + ' },');
 }
 out.push('}');
+// what Wowhead calls best in each slot, to show next to a candidate: V.SLOT_BEST[guide] = { slot = "id,id", ... } and
+// V.SLOT_OF[guide][item] = slot. An item listed under two slots keeps the first.
+const bestLines = [], slotLines = [];
+for (const k of keys) {
+  const slots = [], of = {};
+  for (const s of G[k].sections) for (const sl of s.slots) {
+    if (NOT_A_SLOT.test(sl.name) || /^situational/i.test(sl.name)) continue;
+    const top = [];
+    for (const row of sl.rows) if (TIER_WORD.test(row.rank) && tier(row.rank) === 1) for (const id of row.ids) if (!top.includes(id)) top.push(id);
+    if (!top.length) continue;
+    slots.push(top);
+    for (const row of sl.rows) for (const id of row.ids) if (!of[id]) of[id] = slots.length;
+  }
+  bestLines.push('  ["' + k + '"] = { ' + slots.map(t => '"' + t.join(',') + '"').join(', ') + ' },');
+  slotLines.push('  ["' + k + '"] = { ' + Object.keys(of).map(Number).sort((a, b) => a - b).map(i => '[' + i + ']=' + of[i]).join(', ') + ' },');
+}
+out.push('-- V.SLOT_BEST[guide][slot] = the items Wowhead calls best in that slot; V.SLOT_OF[guide][item] = the slot of an item', 'V.SLOT_BEST = {', ...bestLines, '}', 'V.SLOT_OF = {', ...slotLines, '}');
 // the loot of the raids, boss by boss, for the test session (see parse-loot.js)
 const NOT_A_BOSS = /fragments/i;
 const loot = JSON.parse(fs.readFileSync(path.join(__dirname, 'wowhead', 'raid-loot-' + date + '.json'), 'utf8')).filter(g => !NOT_A_BOSS.test(g.boss) && g.items.length >= 2);

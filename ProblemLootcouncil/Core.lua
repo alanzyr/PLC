@@ -6,19 +6,35 @@ local ADDON, V = ...
 V.PREFIX = 'ProblemLC'
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
--- The four answers can be given other names. The names of whoever opens a session are sent with it, so that
--- everyone in it reads the same ones; what an answer means stays with its place: the first is the main one, the
--- last is a pass.
+V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
+
+-- The answer buttons: how many there are and what they are called is up to the player. Those of whoever opens a
+-- session are sent with it, so that everyone in it has the same ones. What an answer means stays with its place:
+-- the first is the main one, the last is a pass.
 local function cleanName(text)
   text = strtrim(((text or ''):gsub('[%c%^|,]', '')))
   if text == '' then return nil end
   return text:sub(1, 16)
 end
-function V.setAnswerName(n, text) ProblemLootcouncilDB.answers[n] = cleanName(text) end
+function V.defaultAnswerName(n, count)
+  if n == count then return V.RESPONSES[4] end
+  return V.RESPONSES[n <= 3 and n or 0] or ('Option ' .. n)
+end
+-- in a session its answers count, and outside one the player's own
+function V.answerCount()
+  if V.session then return V.session.count or 4 end
+  return ProblemLootcouncilDB.answerCount or 4
+end
 function V.answerName(n)
-  local s = V.session
-  if s and s.leader ~= V.me() then return (s.names and s.names[n]) or V.RESPONSES[n] end
-  return ProblemLootcouncilDB.answers[n] or V.RESPONSES[n]
+  local names = ProblemLootcouncilDB.answers
+  if V.session then names = V.session.names or {} end
+  return names[n] or V.defaultAnswerName(n, V.answerCount())
+end
+function V.setAnswerName(n, text) ProblemLootcouncilDB.answers[n] = cleanName(text) end
+function V.setAnswerCount(count)
+  count = math.max(V.MIN_ANSWERS, math.min(V.MAX_ANSWERS, count))
+  ProblemLootcouncilDB.answerCount = count
+  for n = count + 1, V.MAX_ANSWERS do ProblemLootcouncilDB.answers[n] = nil end
 end
 V.TIER_COLOR = { 'ffff8000', 'ffa335ee', 'ff0070dd', 'ff1eff00', 'ff9d9d9d' }
 local MAX_IDS = 25          -- item ids in one message (a message holds 255 characters)
@@ -166,6 +182,20 @@ function V.groupMembers()
   return list
 end
 
+-- what Wowhead calls best in the slot of an item, for a guide: the item ids, and whether the item is one of them.
+-- Nothing when the guide does not list the item.
+function V.bestInSlot(key, id)
+  local slot = V.SLOT_OF[key] and V.SLOT_OF[key][tonumber(id)]
+  local text = slot and V.SLOT_BEST[key][slot]
+  if not text then return nil end
+  local ids, this = {}, false
+  for best in text:gmatch('%d+') do
+    ids[#ids + 1] = tonumber(best)
+    if tonumber(best) == tonumber(id) then this = true end
+  end
+  return ids, this
+end
+
 function V.send(...)
   local msg = table.concat({ ... }, '^')
   local channel = V.channel()
@@ -217,15 +247,17 @@ function H.COUNCIL(from, sid, names)
 end
 function H.NAMES(from, sid, ...)
   if not mine(sid) or from ~= V.session.leader then return end
+  local count = tonumber((...)) or 4
+  if count < V.MIN_ANSWERS or count > V.MAX_ANSWERS then return end
   local names = {}
-  for n = 1, #V.RESPONSES do names[n] = cleanName((select(n, ...))) end
-  V.session.names = names
+  for n = 1, count do names[n] = cleanName((select(n + 1, ...))) end
+  V.session.count, V.session.names = count, names
   changed()
 end
 function H.RESP(from, sid, idx, resp, guide, class, worn, note)
   local item = mine(sid) and V.session.items[tonumber(idx)]
   resp = tonumber(resp)
-  if not item or item.winner or not V.RESPONSES[resp] then return end
+  if not item or item.winner or not resp or resp < 1 or resp > V.answerCount() or resp % 1 ~= 0 then return end
   item.answers[from] = { resp = resp, guide = guide, class = class, worn = worn or '', note = note or '' }
   changed()
 end
@@ -244,7 +276,7 @@ function H.AWARD(from, sid, idx, name)
   local _, link = V.item(item.id)
   local how = (a.resp and V.answerName(a.resp) or 'no answer') .. (label and (', Wowhead: ' .. label) or '')
   if not V.session.test then      -- a test session leaves no trace in the history
-    ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, guide = a.guide, rank = label }
+    ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, as = a.resp and V.answerName(a.resp), guide = a.guide, rank = label }
   end
   V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
   if from == V.me() and ProblemLootcouncilDB.announce and V.channel() and not V.session.test then
@@ -286,7 +318,12 @@ local function sendCouncil(sid)
   end
   if #names > 0 then V.send('COUNCIL', sid, table.concat(names, ',')) end
   local own = ProblemLootcouncilDB.answers
-  if next(own) then V.send('NAMES', sid, own[1] or '', own[2] or '', own[3] or '', own[4] or '') end
+  local count = ProblemLootcouncilDB.answerCount or 4
+  if next(own) or count ~= 4 then
+    local p = { 'NAMES', sid, count }
+    for n = 1, count do p[#p + 1] = own[n] or '' end
+    V.send(unpack(p))
+  end
 end
 
 function V.start(list)
@@ -389,7 +426,7 @@ function H.FAKES(from, sid, idx, answers, votes)
   if not item then return end
   for i, resp, note in (answers or ''):gmatch('(%d+):(%d)(%d)') do
     local name, g = V.TEST_NAMES[tonumber(i)], V.GUIDES[tonumber(i)]
-    if name and g and V.RESPONSES[tonumber(resp)] then
+    if name and g and tonumber(resp) >= 1 and tonumber(resp) <= V.answerCount() then
       item.answers[name] = { resp = tonumber(resp), guide = g.key, class = g.class, worn = '', note = TEST_NOTES[tonumber(note)] or '' }
     end
   end
@@ -422,6 +459,9 @@ function V.testSession()
       end
       -- a few who could use it pass, and so do a few of those who cannot; the rest of those say nothing
       if math.random(resp and 10 or 6) == 1 then resp = 4 end
+      -- with other answer buttons than the usual four: a pass is the last one, the rest keep their place if there is one
+      local count = V.answerCount()
+      if resp == 4 then resp = count elseif resp then resp = math.min(resp, count - 1) end
       if resp then
         local note = (resp == 1 and math.random(4) == 1) and math.random(#TEST_NOTES) or 0
         answers[#answers + 1] = i .. ':' .. resp .. note
@@ -522,7 +562,7 @@ function V.exportText()
     local name = getItemInfo(h.item) or ''
     local g = V.guide(h.guide)
     local spec = g and (g.name .. ' ' .. g.class:sub(1, 1) .. g.class:sub(2):lower()) or ''
-    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, h.resp and V.answerName(h.resp) or '', spec, h.rank or '' }, '\t')
+    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, h.as or V.RESPONSES[h.resp] or '', spec, h.rank or '' }, '\t')
   end
   return table.concat(lines, '\n')
 end

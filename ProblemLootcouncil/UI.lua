@@ -6,7 +6,7 @@
 -- Nothing opens a second window, and a tab does not change the size of the window: it replaces what is shown.
 local _, V = ...
 
-local WIDTH, HEIGHT = 1140, 580
+local WIDTH, HEIGHT = 1240, 580
 local ROWS, ITEM_ROWS, HROWS = 14, 11, 18       -- candidates, items and awards shown at once; the mouse wheel moves a list
 local LEFT = 262                                -- width of the item list
 local TABS = { { 'session', 'Session' }, { 'history', 'History' }, { 'settings', 'Settings' } }
@@ -142,7 +142,7 @@ end
 
 -- ---------------------------------------------------------------- the session tab
 local itemRows, boardRows = {}, {}
-local COLS = { { 'Name', 100 }, { 'Answer', 86 }, { 'Spec', 86 }, { 'Wowhead', 110 }, { 'Got: main / all', 96 }, { 'Wears now', 100 }, { 'Votes', 36 }, { 'Note', 86 } }
+local COLS = { { 'Name', 100 }, { 'Answer', 86 }, { 'Spec', 86 }, { 'Wowhead', 110 }, { 'Got: main / all', 92 }, { 'Wears now', 106 }, { 'BiS in slot', 132 }, { 'Votes', 36 }, { 'Note', 52 } }
 
 local function select(idx)
   shownItem, offset = idx, 0
@@ -220,25 +220,25 @@ local function buildSession()
   d:SetHeight(134)
   session.detail = d
   d.icon = itemIcon(d, 40); d.icon:SetPoint('TOPLEFT', 12, -12)
-  d.item = label(d, 'GameFontNormalLarge', 760); d.item:SetPoint('TOPLEFT', 62, -10)
-  d.rank = label(d, 'GameFontHighlight', 760); d.rank:SetPoint('TOPLEFT', 62, -30)
-  d.info = label(d, nil, 760); d.info:SetPoint('TOPLEFT', 62, -46)
+  d.item = label(d, 'GameFontNormalLarge', 860); d.item:SetPoint('TOPLEFT', 62, -10)
+  d.rank = label(d, 'GameFontHighlight', 860); d.rank:SetPoint('TOPLEFT', 62, -30)
+  d.info = label(d, nil, 860); d.info:SetPoint('TOPLEFT', 62, -46)
   d.buttons = {}
-  for n, text in ipairs(V.RESPONSES) do
-    local b = button(d, text, 110, function()
+  for n = 1, V.MAX_ANSWERS do
+    local b = button(d, '', 104, function()
       session.note:ClearFocus()
       V.respond(shownItem, n, session.note:GetText())
       nextUnanswered()
     end)
-    b:SetPoint('TOPLEFT', 12 + (n - 1) * 114, -70)
+    b:SetPoint('TOPLEFT', 12 + (n - 1) * 107, -70)
     d.buttons[n] = b
   end
-  d.noteLabel = label(d, 'GameFontHighlight'); d.noteLabel:SetPoint('TOPLEFT', 478, -75); d.noteLabel:SetText('Note')
+  d.noteLabel = label(d, 'GameFontHighlight'); d.noteLabel:SetPoint('TOPLEFT', 478, -105); d.noteLabel:SetText('Note')
   session.note = editBox(session, nil, 250, 60)       -- a note the council reads next to the answer; sent with the answer
-  session.note:SetPoint('TOPLEFT', d, 'TOPLEFT', 520, -71)
+  session.note:SetPoint('TOPLEFT', d, 'TOPLEFT', 520, -101)
   d.spec = button(d, 'Spec', 180, function() V.nextGuide(); V.refresh() end)
   d.spec:SetPoint('TOPLEFT', 12, -100)
-  d.specHint = label(d, nil, 300)
+  d.specHint = label(d, nil, 260)
   d.specHint:SetPoint('LEFT', d.spec, 'RIGHT', 8, 0)
   d.specHint:SetText('Your Wowhead guide. Click to change.')
   d.done = label(d, 'GameFontNormal', 500)            -- in place of the answer buttons once the item is awarded
@@ -250,7 +250,7 @@ local function buildSession()
   board:SetPoint('BOTTOMRIGHT', -10, 10)
   columns(board, COLS, 14, -10)
   for i = 1, ROWS do
-    local r, cx = tableRow(board, i, COLS, 828, 20, 10, -30)
+    local r, cx = tableRow(board, i, COLS, 928, 20, 10, -30)
     r.vote = button(r, 'Vote', 60, function() V.vote(shownItem, r.candidate) end)
     r.vote:SetPoint('LEFT', cx, 0)
     r.award = button(r, 'Award', 60, function() V.award(shownItem, r.candidate) end)
@@ -302,6 +302,15 @@ local function refreshItems(s)
   session.waitState:SetText(waiting == 0 and '|cff33ff99You have answered on every item.|r' or ('|cffff8040' .. waiting .. (waiting == 1 and ' item waits' or ' items wait') .. ' for your answer.|r'))
 end
 
+-- what Wowhead calls best in this slot for the spec of a candidate: this item, or the item that is
+local function bestText(guide, id)
+  local ids, this = V.bestInSlot(guide, id)
+  if not ids then return '' end
+  if this then return '|cff33ff99This item|r' end
+  local _, link = V.item(ids[1])
+  return link .. (#ids > 1 and (' +' .. (#ids - 1)) or '')
+end
+
 local function refreshBoard(s, item)
   local list = V.candidates(shownItem)
   offset = math.max(0, math.min(offset, #list - ROWS))
@@ -317,8 +326,9 @@ local function refreshBoard(s, item)
       r.cells[4]:SetText(V.rankText(c.guide, item.id))
       r.cells[5]:SetText(c.gotMain .. ' / ' .. c.gotAll)        -- awards before this session: Mainspec / all
       r.cells[6]:SetText(wornText(c.worn))
-      r.cells[7]:SetText(tostring(c.votes))
-      r.cells[8]:SetText(c.note or '')
+      r.cells[7]:SetText(bestText(c.guide, item.id))
+      r.cells[8]:SetText(tostring(c.votes))
+      r.cells[9]:SetText(c.note or '')
       r.vote:SetText(c.voted and 'Unvote' or 'Vote')
       r.vote:SetShown(not item.winner)
       r.award:SetShown(leader and not item.winner)
@@ -360,7 +370,11 @@ local function refreshSession()
   d.rank:SetText('Wowhead, ' .. (g and g.name or 'no guide') .. ': ' .. V.rankText(V.myGuide(), item.id))
   local bis = V.bisFor(item.id)
   d.info:SetText(bis ~= '' and ('Best in slot for: ' .. bis) or 'No Wowhead guide calls this best in slot.')
-  for n, b in ipairs(d.buttons) do b:SetText(V.answerName(n)); b:SetShown(not item.winner) end
+  for n, b in ipairs(d.buttons) do
+    local used = n <= V.answerCount()
+    if used then b:SetText(V.answerName(n)) end
+    b:SetShown(used and not item.winner)
+  end
   d.noteLabel:SetShown(not item.winner); session.note:SetShown(not item.winner)
   d.done:SetShown(item.winner ~= nil)
   d.done:SetText(item.winner and ('|cff33ff99Awarded to ' .. item.winner .. '.|r') or '')
@@ -391,7 +405,7 @@ local function buildHistory()
   history.list:SetPoint('BOTTOMRIGHT', -10, 42)
   columns(history.list, HCOLS, 14, -10)
   for i = 1, HROWS do
-    local r = tableRow(history.list, i, HCOLS, 1100, 20, 10, -30)
+    local r = tableRow(history.list, i, HCOLS, 1200, 20, 10, -30)
     r.cells[2]:ClearAllPoints()
     r.cells[2]:SetPoint('LEFT', 4 + HCOLS[1][2] + 22, 0)
     r.cells[2]:SetWidth(HCOLS[2][2] - 28)
@@ -416,7 +430,7 @@ local function buildHistory()
   export.box = CreateFrame('EditBox', 'ProblemLootcouncilExportBox', scroll)
   export.box:SetMultiLine(true)
   export.box:SetFontObject(ChatFontNormal)
-  export.box:SetWidth(1050)
+  export.box:SetWidth(1150)
   export.box:SetAutoFocus(false)
   export.box:SetScript('OnEscapePressed', function(self) self:ClearFocus(); exporting = false; V.refresh() end)
   scroll:SetScrollChild(export.box)
@@ -456,7 +470,7 @@ local function refreshHistory()
       r.cells[1]:SetText(date('%Y-%m-%d', h.t))
       r.cells[2]:SetText(link)
       r.cells[3]:SetText(h.to)
-      r.cells[4]:SetText(h.resp and V.answerName(h.resp) or 'no answer')
+      r.cells[4]:SetText(h.as or V.RESPONSES[h.resp] or 'no answer')
       r.cells[5]:SetText(g and g.name or '')
       r.cells[6]:SetText(h.guide and V.rankText(h.guide, h.item) or '')
       r:Show()
@@ -515,26 +529,32 @@ local function buildSettings()
   specHint:SetPoint('TOPLEFT', 14, -204)
   specHint:SetText('The Wowhead guide the ranks of this character are read from. Click to change.')
 
-  -- other names for the four answers
+  -- the answer buttons: how many, and what they are called
   local answers = label(o, 'GameFontNormal')
   answers:SetPoint('TOPLEFT', 12, -238)
   answers:SetText('Answer buttons')
   settings.answers = {}
-  for n, text in ipairs(V.RESPONSES) do
-    local was = label(o, 'GameFontHighlight', 110)
-    was:SetPoint('TOPLEFT', 14, -238 - n * 26)
-    was:SetText(text)
+  for n = 1, V.MAX_ANSWERS do
     local e = editBox(o, 'ProblemLootcouncilAnswerName' .. n, 170, 16)
     e:SetPoint('TOPLEFT', 134, -234 - n * 26)
+    e.was = label(o, 'GameFontHighlight', 110)
+    e.was:SetPoint('TOPLEFT', 14, -238 - n * 26)
     e:SetScript('OnTextChanged', function(self) V.setAnswerName(n, self:GetText()) end)
     settings.answers[n] = e
   end
+  settings.more = button(o, 'Add a button', 120, function() V.setAnswerCount((ProblemLootcouncilDB.answerCount or 4) + 1); V.refresh() end)
+  settings.more:SetPoint('TOPLEFT', 12, -424)
+  settings.fewer = button(o, 'Remove the last', 130, function() V.setAnswerCount((ProblemLootcouncilDB.answerCount or 4) - 1); V.refresh() end)
+  settings.fewer:SetPoint('LEFT', settings.more, 'RIGHT', 6, 0)
   local answersHint = label(o, nil, 396)
-  answersHint:SetPoint('TOPLEFT', 14, -372)
-  answersHint:SetText('Leave empty for the name on the left. Everyone in a session you open sees yours.')
+  answersHint:SetPoint('TOPLEFT', 14, -454)
+  answersHint:SetText('Leave a name empty for the one on the left. Everyone in a session you open gets yours.')
   local answersMean = label(o, nil, 396)
-  answersMean:SetPoint('TOPLEFT', 14, -388)
+  answersMean:SetPoint('TOPLEFT', 14, -470)
   answersMean:SetText('The first counts as the main answer in the loot count. The last is a pass.')
+  local answersWhen = label(o, nil, 396)
+  answersWhen:SetPoint('TOPLEFT', 14, -486)
+  answersWhen:SetText('Changes count from the next session you open.')
 
   local c = box(settings, nil, 'Council')
   c:SetPoint('TOPLEFT', 440, -4)
@@ -587,10 +607,15 @@ local function refreshSettings()
   for _, c in ipairs(settings.ticks) do c:SetChecked(c.get()) end
   local g = V.guide(V.myGuide())
   settings.spec:SetText('Ranks from: ' .. (g and g.name or 'none'))
+  local count = ProblemLootcouncilDB.answerCount or 4
   for n, e in ipairs(settings.answers) do
     local own = ProblemLootcouncilDB.answers[n] or ''
     if strtrim(e:GetText() or '') ~= own then e:SetText(own) end
+    e.was:SetText(V.defaultAnswerName(n, count))
+    e:SetShown(n <= count); e.was:SetShown(n <= count)
   end
+  settings.more:SetEnabled(count < V.MAX_ANSWERS)
+  settings.fewer:SetEnabled(count > V.MIN_ANSWERS)
   local names = V.councilNames()
   settings.council:SetText('The session leader' .. (#names > 0 and (', ' .. table.concat(names, ', ')) or ' only'))
 
