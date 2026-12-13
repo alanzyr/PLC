@@ -5,6 +5,21 @@ local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
+
+-- The four answers can be given other names. The names of whoever opens a session are sent with it, so that
+-- everyone in it reads the same ones; what an answer means stays with its place: the first is the main one, the
+-- last is a pass.
+local function cleanName(text)
+  text = strtrim(((text or ''):gsub('[%c%^|,]', '')))
+  if text == '' then return nil end
+  return text:sub(1, 16)
+end
+function V.setAnswerName(n, text) ProblemLootcouncilDB.answers[n] = cleanName(text) end
+function V.answerName(n)
+  local s = V.session
+  if s and s.leader ~= V.me() then return (s.names and s.names[n]) or V.RESPONSES[n] end
+  return ProblemLootcouncilDB.answers[n] or V.RESPONSES[n]
+end
 V.TIER_COLOR = { 'ffff8000', 'ffa335ee', 'ff0070dd', 'ff1eff00', 'ff9d9d9d' }
 local MAX_IDS = 25          -- item ids in one message (a message holds 255 characters)
 
@@ -200,6 +215,13 @@ function H.COUNCIL(from, sid, names)
   if V.open then V.open() end
   changed()
 end
+function H.NAMES(from, sid, ...)
+  if not mine(sid) or from ~= V.session.leader then return end
+  local names = {}
+  for n = 1, #V.RESPONSES do names[n] = cleanName((select(n, ...))) end
+  V.session.names = names
+  changed()
+end
 function H.RESP(from, sid, idx, resp, guide, class, worn, note)
   local item = mine(sid) and V.session.items[tonumber(idx)]
   resp = tonumber(resp)
@@ -220,7 +242,7 @@ function H.AWARD(from, sid, idx, name)
   local a = item.answers[name] or {}
   local _, label = V.rank(a.guide, item.id)
   local _, link = V.item(item.id)
-  local how = (V.RESPONSES[a.resp] or 'no answer') .. (label and (', Wowhead: ' .. label) or '')
+  local how = (a.resp and V.answerName(a.resp) or 'no answer') .. (label and (', Wowhead: ' .. label) or '')
   if not V.session.test then      -- a test session leaves no trace in the history
     ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, guide = a.guide, rank = label }
   end
@@ -263,6 +285,8 @@ local function sendCouncil(sid)
     names[#names + 1] = name; len = len + #name + 1
   end
   if #names > 0 then V.send('COUNCIL', sid, table.concat(names, ',')) end
+  local own = ProblemLootcouncilDB.answers
+  if next(own) then V.send('NAMES', sid, own[1] or '', own[2] or '', own[3] or '', own[4] or '') end
 end
 
 function V.start(list)
@@ -498,7 +522,7 @@ function V.exportText()
     local name = getItemInfo(h.item) or ''
     local g = V.guide(h.guide)
     local spec = g and (g.name .. ' ' .. g.class:sub(1, 1) .. g.class:sub(2):lower()) or ''
-    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, V.RESPONSES[h.resp] or '', spec, h.rank or '' }, '\t')
+    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, h.resp and V.answerName(h.resp) or '', spec, h.rank or '' }, '\t')
   end
   return table.concat(lines, '\n')
 end
@@ -598,6 +622,7 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     ProblemLootcouncilDB = ProblemLootcouncilDB or {}
     ProblemLootcouncilDB.council = ProblemLootcouncilDB.council or {}
     ProblemLootcouncilDB.history = ProblemLootcouncilDB.history or {}
+    ProblemLootcouncilDB.answers = ProblemLootcouncilDB.answers or {}
     if ProblemLootcouncilDB.announce == nil then ProblemLootcouncilDB.announce = true end
     if not V.AUTO[ProblemLootcouncilDB.auto] then ProblemLootcouncilDB.auto = 'epic' end
     ProblemLootcouncilCharDB = ProblemLootcouncilCharDB or {}

@@ -493,4 +493,31 @@ for _, key in ipairs({ 'History', 'Settings', 'Session' }) do
 end
 MOCK.roster = nil; MOCK.fire('GROUP_ROSTER_UPDATE'); check(ticks() == 0, 'and the list empties when the group is gone')
 
+-- other names for the answers
+MOCK.roster = nil; MOCK.sent = {}
+check(next(ProblemLootcouncilDB.answers) == nil and NS.answerName(1) == 'Mainspec' and NS.answerName(4) == 'Pass', 'the answers have their own names to begin with')
+MOCK.click('Settings')
+ProblemLootcouncilAnswerName1:SetText('BiS'); ProblemLootcouncilAnswerName1.scripts.OnTextChanged(ProblemLootcouncilAnswerName1)
+ProblemLootcouncilAnswerName3:SetText('  Off^spec|, a name far too long  '); ProblemLootcouncilAnswerName3.scripts.OnTextChanged(ProblemLootcouncilAnswerName3)
+check(ProblemLootcouncilDB.answers[1] == 'BiS' and ProblemLootcouncilDB.answers[3] == 'Offspec a name f' and NS.answerName(1) == 'BiS' and NS.answerName(2) == 'Minor upgrade', 'a name typed in the settings is kept, cleaned and cut')
+slash('start item:12640')
+MOCK.click('BiS')
+check(NS.session.items[1].answers.Tester.resp == 1 and MOCK.findLike('FontString', '^Your answer: BiS$') ~= nil, 'the button carries the name and answers as before')
+slash('end')
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+MOCK.sent = {}; slash('start item:12640')
+local sentNames; for _, m in ipairs(MOCK.sent) do if m:find('^NAMES') then sentNames = m end end
+check(sentNames and sentNames:find('%^BiS%^%^Offspec a name f%^$'), 'the names go out with the session')
+slash('end')
+MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' } }
+from('Lead', 'START', 'nm', '12640')
+check(NS.answerName(1) == 'Mainspec', 'in the session of another the names are theirs, not the own ones')
+from('Tester', 'NAMES', 'nm', 'X', '', '', ''); check(NS.answerName(1) == 'Mainspec', 'only the leader names the answers')
+from('Lead', 'NAMES', 'nm', 'Need', '', 'Greed', '')
+check(NS.answerName(1) == 'Need' and NS.answerName(2) == 'Minor upgrade' and NS.answerName(3) == 'Greed' and MOCK.find('Button', 'Need') ~= nil, 'and the names of the leader are on the buttons')
+from('Lead', 'END', 'nm'); check(NS.answerName(1) == 'BiS', 'after it the own names are back')
+MOCK.click('Settings'); ProblemLootcouncilAnswerName1:SetText(''); ProblemLootcouncilAnswerName1.scripts.OnTextChanged(ProblemLootcouncilAnswerName1)
+check(ProblemLootcouncilDB.answers[1] == nil and NS.answerName(1) == 'Mainspec', 'an emptied name gives the first one back')
+ProblemLootcouncilDB.answers = {}; MOCK.roster = nil
+
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'
