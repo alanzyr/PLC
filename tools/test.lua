@@ -238,7 +238,12 @@ check(answers > 200 and votes > 40 and kinds[1] and kinds[2] and kinds[3] and ki
 check(#MOCK.sent == 0 and #MOCK.said == 0 and chatHas('Test session: the loot of .* in '), 'nothing leaves the player, and the chat says whose loot it is')
 slash('test'); MOCK.click('Mainspec'); check(NS.session.items[1].answers.Tester.resp == 1, 'the player answers among them')
 local before = #ProblemLootcouncilDB.history
-NS.award(1, NS.candidates(1)[1].name); check(#ProblemLootcouncilDB.history == before + 1 and #MOCK.said == 0, 'and awards, without a word in chat')
+local winner = NS.candidates(1)[1].name
+NS.award(1, winner)
+check(NS.session.items[1].winner == winner and chatHas('goes to ' .. winner), 'and awards')
+check(#ProblemLootcouncilDB.history == before and #MOCK.said == 0, 'a test award stays out of the history and out of chat')
+slash('end'); slash('start item:12640'); NS.respond(1, 1); NS.award(1, 'Tester')
+check(#ProblemLootcouncilDB.history == before + 1, 'the session after a test is kept as usual')
 slash('end')
 
 -- the settings window

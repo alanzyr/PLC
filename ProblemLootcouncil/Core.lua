@@ -191,7 +191,9 @@ function H.AWARD(from, sid, idx, name)
   local _, label = V.rank(a.guide, item.id)
   local _, link = V.item(item.id)
   local how = (V.RESPONSES[a.resp] or 'no answer') .. (label and (', Wowhead: ' .. label) or '')
-  ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, guide = a.guide, rank = label }
+  if not V.session.test then      -- a test session leaves no trace in the history
+    ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, guide = a.guide, rank = label }
+  end
   V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
   if from == V.me() and ProblemLootcouncilDB.announce and V.channel() then
     SendChatMessage('Problem Lootcouncil: ' .. link .. ' goes to ' .. name .. ' (' .. how .. ').', V.channel())
@@ -294,6 +296,7 @@ function V.testSession()
   V.start(list)
   local s = V.session
   if not s then return end
+  s.test = true
   V.print('Test session: the loot of ' .. boss.boss .. ' in ' .. boss.raid .. ', with a made-up raid. Nothing is sent to anyone.')
   local council = { V.TEST_NAMES[1], V.TEST_NAMES[13] }
   for _, name in ipairs(council) do s.council[name] = true end
