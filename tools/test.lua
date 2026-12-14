@@ -693,4 +693,22 @@ from('Lead', 'START', 'ap4', '90001'); check(ProblemLootcouncilDB.autoPass == fa
 from('Lead', 'END', 'ap4')
 ProblemLootcouncilDB.autoPass = nil; MOCK.kind, MOCK.roster, MOCK.class = nil, nil, 'WARRIOR'
 
+-- the one who opens a session is on its council, however the game spells the name
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+check(NS.isMe('Tester') and NS.isMe('Tester-Mock') and NS.isMe('raid1') and not NS.isMe('Bob') and not NS.isMe('raid2') and not NS.isMe(nil), 'the player is known plain, with a realm and as a unit')
+slash('start item:12640 item:12587'); s = NS.session
+MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', 'START^' .. s.id .. '^12640,12587', 'RAID', 'raid1')
+check(NS.session == s and s.leader == 'Tester' and #s.items == 2, 'the echo of its own session is not taken for a new one')
+MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', 'ADD^' .. s.id .. '^19325', 'RAID', 'Tester-Mock'); check(#s.items == 2, 'nor is loot added twice')
+MOCK.roster[2][2] = 2; from('Bob', 'START', s.id, '12640'); MOCK.roster[2][2] = 0
+check(NS.session == s and s.leader == 'Tester', 'and a session that is open is not opened again by another')
+s.council = {}; check(NS.isCouncil('Tester') and not NS.isCouncil('Bob'), 'whoever opened the session is on its council, whatever the list says')
+MOCK.click('Answer on the loot')
+for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
+check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
+MOCK.chat = {}; slash('debug')
+check(chatHas('Version 0%.2%.0%. You: "Tester"') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
+MOCK.roster = nil
+
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

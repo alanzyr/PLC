@@ -65,6 +65,16 @@ local function short(name)
 end
 V.short = short
 function V.me() return short(UnitName('player')) end
+-- Is this name the player, in whatever form the game gives it: plain, with a realm, or as a unit of the group.
+function V.isMe(name)
+  if not name then return false end
+  if name == UnitName('player') or short(name) == V.me() then return true end
+  if UnitIsUnit then
+    local ok, same = pcall(UnitIsUnit, name, 'player')
+    if ok and same then return true end
+  end
+  return false
+end
 function V.myClass() local _, class = UnitClass('player'); return class end
 
 -- ---------------------------------------------------------------- ranks
@@ -324,11 +334,14 @@ local function autoPass(sid, first)
   if C_Timer and C_Timer.After then C_Timer.After(1, pass) else pass() end
 end
 
-function V.isCouncil(name) return V.session ~= nil and V.session.council[name] == true end
+function V.isCouncil(name)
+  local s = V.session
+  return s ~= nil and (s.council[name] == true or s.leader == name)
+end
 
 local H = {}
 function H.START(from, sid, list)
-  if not V.isLeader(from) or not sid then return end
+  if not V.isLeader(from) or not sid or mine(sid) then return end      -- a session arrives once
   V.session = { id = sid, leader = from, council = { [from] = true }, items = {} }
   local first = #V.session.items + 1
   addItems(list)
@@ -412,7 +425,8 @@ end
 function V.receive(msg, sender)
   local p = { strsplit('^', msg) }
   local handler = H[p[1]]
-  if handler then handler(short(sender), unpack(p, 2)) end
+  -- the player is always known by one name, so that the one who opens a session is its leader and on its council
+  if handler then handler(V.isMe(sender) and V.me() or short(sender), unpack(p, 2)) end
 end
 
 -- ---------------------------------------------------------------- what the player does
@@ -527,7 +541,7 @@ end
 -- A test session is a kind of its own (TEST, not START), so that a live session can never hold made-up raiders:
 -- their answers and votes (FAKES) are only taken into a session that is a test, and only from the one who opened it.
 function H.TEST(from, sid, list)
-  if not V.isLeader(from) or not sid then return end
+  if not V.isLeader(from) or not sid or mine(sid) then return end      -- a session arrives once
   if V.session and not V.session.test then return end           -- a test never takes the place of a live session
   V.session = { id = sid, leader = from, items = {}, test = true, alone = not V.channel(),
     council = { [from] = true, [V.TEST_NAMES[1]] = true, [V.TEST_NAMES[13]] = true } }
@@ -765,6 +779,20 @@ local function command(text)
     V.updateMinimapButton()
     V.print('The minimap button is ' .. (ProblemLootcouncilDB.minimap and 'shown.' or 'hidden. Type /plc minimap to get it back.'))
     changed()
+  elseif verb == 'debug' then
+    -- what the addon makes of the player and the session, to send along when something behaves oddly
+    local s = V.session
+    V.print('Version ' .. V.VERSION .. '. You: "' .. tostring(V.me()) .. '", the game says "' .. tostring((UnitName('player'))) .. '". Group: ' .. tostring(V.channel() or 'none')
+      .. '. You lead: ' .. tostring(V.isLeader(V.me())) .. '.')
+    if s then
+      local names = {}
+      for name in pairs(s.council) do names[#names + 1] = name end
+      table.sort(names)
+      V.print('Session ' .. s.id .. (s.test and ' (test)' or '') .. ', opened by "' .. tostring(s.leader) .. '", ' .. #s.items .. ' items. Council: ' .. table.concat(names, ', ')
+        .. '. You are on it: ' .. tostring(V.isCouncil(V.me())) .. '.')
+    else
+      V.print('No session is open.')
+    end
   elseif verb == 'test' then
     V.testSession()
   else help() end
@@ -791,7 +819,7 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     SLASH_PROBLEMLOOTCOUNCIL1, SLASH_PROBLEMLOOTCOUNCIL2 = '/plc', '/problemlootcouncil'
     SlashCmdList.PROBLEMLOOTCOUNCIL = command
   elseif event == 'CHAT_MSG_ADDON' and a == V.PREFIX then
-    if short(d) ~= V.me() then V.receive(b, d) end
+    if not V.isMe(d) then V.receive(b, d) end
   elseif event == 'GROUP_ROSTER_UPDATE' then
     if V.channel() then V.endTest() end
     changed()
