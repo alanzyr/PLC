@@ -7,6 +7,7 @@ local function chatHas(pattern) for _, m in ipairs(MOCK.chat) do if m:find(patte
 local function vis(f) while f do if not f:IsShown() then return false end; f = f.parent end; return true end
 local function slash(text) SlashCmdList.PROBLEMLOOTCOUNCIL(text) end
 MOCK.class = 'WARRIOR'
+NS.firstView = 'council'      -- the older checks read the council's table; the loot list has its own further down
 
 -- the data
 local classes, count = {}, 0
@@ -132,20 +133,36 @@ check(s.items[1].winner == 'Cara' and #ProblemLootcouncilDB.history == 2 and #MO
 from('Bob', 'END', 's1'); check(NS.session ~= nil, 'only the leader ends the session')
 from('Lead', 'END', 's1'); check(NS.session == nil and not vis(ProblemLootcouncilLoot), 'the leader ends it')
 
--- a raider is taken from item to item
+-- everyone answers on the loot list: every item a row with its own answer buttons
+NS.firstView = nil
 from('Lead', 'START', 'adv', '12587,12640,19325')
 local wide, high = ProblemLootcouncilFrame.width, ProblemLootcouncilFrame.height
-check(wide == 1240 and high == 580 and not vis(ProblemLootcouncilBoard) and MOCK.findLike('FontString', '^The council decides$') ~= nil, 'a raider sees no answers, in a window of the one size')
-MOCK.click('Pass'); check(NS.session.items[1].answers.Tester.resp == 4 and MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'after an answer the next item that waits is shown')
-ProblemLootcouncilItem3.scripts.OnClick(ProblemLootcouncilItem3); MOCK.click('Offspec')
-check(NS.session.items[3].answers.Tester.resp == 3 and MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'from the last item round to the one still waiting')
-MOCK.click('Pass'); check(MOCK.findLike('FontString', '^Item 2 of 3') ~= nil, 'and it stays when nothing waits')
-from('Lead', 'COUNCIL', 'adv', 'Tester'); check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilBoard), 'a council member sees them, in a window of the same size')
-ProblemLootcouncilItem1.scripts.OnClick(ProblemLootcouncilItem1); MOCK.click('Mainspec'); check(MOCK.findLike('FontString', '^Item 1 of 3') ~= nil, 'and stays on the item when answering')
+local function row(i) return _G['ProblemLootcouncilLootRow' .. i] end
+local function press(i, text)
+  for _, b in ipairs(row(i).buttons) do if b:IsShown() and b.text == text then return b.scripts.OnClick(b) end end
+  error('row ' .. i .. ' has no button ' .. text)
+end
+local items = NS.session.items
+check(wide == 1240 and high == 580 and vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilItem1), 'a raider gets the loot list and not the answers of the raid')
+check(vis(row(1)) and vis(row(3)) and not vis(row(4)) and row(2).name.text == select(2, NS.item(12640)) and row(2).rank.text:find('^Wowhead, '), 'one row for every item, with its rank')
+check(not vis(MOCK.find('Button', 'Council view')) and MOCK.findLike('FontString', '3 items wait for your answer') ~= nil, 'and how many wait for an answer')
+press(2, 'Pass')
+check(items[2].answers.Tester.resp == 4 and items[1].answers.Tester == nil and vis(row(2)) and row(2).state.text:find('Your answer: Pass'), 'a button answers on the item of its row, which stays in the list')
+row(3).note:SetText('for pvp'); press(3, 'Offspec')
+check(items[3].answers.Tester.resp == 3 and items[3].answers.Tester.note == 'for pvp', 'the note of the row goes with the answer')
+press(3, 'Mainspec'); check(items[3].answers.Tester.resp == 1 and MOCK.findLike('FontString', '1 item waits for your answer') ~= nil, 'another click changes the answer')
+from('Lead', 'COUNCIL', 'adv', 'Tester')
+check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilLootList) and vis(MOCK.find('Button', 'Council view')), 'a council member has the same list, and a way to the answers')
+press(1, 'Mainspec'); check(vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'having answered on everything, a council member is shown the answers of the raid')
+MOCK.click('Back to the loot'); check(vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and MOCK.findLike('FontString', 'You have answered on every item') ~= nil, 'and can go back to the loot')
+MOCK.click('Council view'); check(vis(ProblemLootcouncilBoard), 'and to the council view again')
+from('Lead', 'AWARD', 'adv', '1', 'Tester'); MOCK.click('Back to the loot')
+check(row(1).state.text:find('Goes to Tester') and not row(1).buttons[1]:IsShown() and row(2).buttons[1]:IsShown(), 'an awarded item keeps its row, without buttons')
 MOCK.click('Settings'); from('Lead', 'ADD', 'adv', '13965'); check(vis(ProblemLootcouncilSettings) and #NS.session.items == 4, 'more loot does not pull an open window off its tab')
 from('Lead', 'END', 'adv'); check(vis(ProblemLootcouncilSettings), 'and the end of the session leaves that tab open')
 from('Lead', 'START', 'adv2', '12587'); check(vis(ProblemLootcouncilLoot), 'a new session does take the window')
 from('Lead', 'END', 'adv2'); check(not vis(ProblemLootcouncilFrame), 'and closes it when it ends')
+NS.firstView = 'council'
 
 -- in a raid, leading
 MOCK.roster[1][2], MOCK.roster[2][2] = 0, 2
@@ -271,7 +288,7 @@ check(#ProblemLootcouncilDB.history == before + 1, 'the session after a test is 
 slash('end')
 
 -- a test session in a group: the group takes part, next to the made-up raid
-local function marked() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') then return vis(f) end end end
+local function marked() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') and vis(f) then return true end end; return false end
 ProblemLootcouncilDB.announce = true
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0, 'WARRIOR' } }
 MOCK.sent, MOCK.said = {}, {}
@@ -338,7 +355,7 @@ MOCK.noEcho = nil; MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}
 -- nothing of a test session reaches a live one
 ProblemLootcouncilDB.announce = true
 MOCK.sent, MOCK.said = {}, {}
-local function mark() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') then return vis(f) and f:IsShown() end end end
+local function mark() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') and vis(f) then return true end end; return false end
 slash('start item:12640'); check(not mark(), 'a session of your own is not marked as a test')
 slash('end'); slash('test'); check(NS.session.test == true and mark(), 'a test session is marked as one')
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
@@ -612,5 +629,29 @@ MOCK.roster[1][2] = 0; check(not NS.isLeader('Tester'), 'and not without it')
 MOCK.loot = { 'master', nil, 1 }; check(NS.isLeader('Tester') and not NS.isLeader('Bob'), 'the master looter of a raid by the loot method')
 MOCK.loot = nil; MOCK.roster[1][4] = true; check(NS.isLeader('Tester'), 'and by the roster')
 MOCK.noLeaderUnit, MOCK.roster = nil, nil
+
+-- who has the addon, and which version
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0, 'WARRIOR' } }
+NS.versionAsked, NS.versions = nil, {}
+MOCK.sent = {}
+from('Bob', 'VERQ')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.2.0', 'asked for its version, the addon answers')
+NS.versions = {}
+if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
+slash('settings')
+local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcouncilCouncilTick' .. i]; if c:IsShown() and c.who == name then return c.label.text end end end
+check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
+MOCK.sent = {}; MOCK.click('Check who has the addon')
+local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
+check(asked and NS.versions.Tester == '0.2.0' and memberLabel('Tester'):find('0%.2%.0'), 'the button asks the group, and the player has an answer at once')
+check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
+from('Bob', 'VER', '0.3.1^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
+check(memberLabel('Bob'):find('0%.3%.1') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
+MOCK.sent = {}; MOCK.click('Check who has the addon'); check(#MOCK.sent == 0 and NS.versions.Bob == '0.3.1', 'asking again at once does nothing')
+NS.versionAsked = 0; MOCK.sent = {}; MOCK.click('History'); MOCK.click('Settings')
+asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
+check(asked and NS.versions.Bob == nil, 'opening the settings tab in a group asks anew')
+MOCK.roster = nil; NS.versionAsked, NS.versions = nil, {}
+MOCK.click('History'); MOCK.sent = {}; MOCK.click('Settings'); check(#MOCK.sent == 0 and not vis(MOCK.find('Button', 'Check who has the addon')), 'alone there is no one to ask')
 
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

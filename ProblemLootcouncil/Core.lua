@@ -4,6 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
+V.VERSION = '0.2.0'               -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -278,6 +279,18 @@ function H.COUNCIL(from, sid, names)
   for name in (names or ''):gmatch('[^,]+') do V.session.council[name] = true end
   if V.open then V.open() end
   changed()
+end
+-- Who in the group has the addon, and which version: anyone may ask, and everyone who has it answers.
+V.versions = {}
+function H.VERQ() V.send('VER', V.VERSION) end
+function H.VER(from, version)
+  V.versions[from] = ((version or '?'):gsub('[^%w%.%-]', '')):sub(1, 12)
+  changed()
+end
+function V.askVersions()
+  if V.versionAsked and time() - V.versionAsked < 5 then return end
+  V.versions, V.versionAsked = {}, time()
+  V.send('VERQ')
 end
 function H.NAMES(from, sid, ...)
   if not mine(sid) or from ~= V.session.leader then return end

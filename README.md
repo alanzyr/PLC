@@ -4,13 +4,13 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.1.0). It has been run in a stand-in for the game, not yet in the game itself.
+This is an early version (0.2.0). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
 1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand: `/plc start` and shift-click the items.
-2. Everyone with the addon gets the window, with the items in a list on the left. They answer on each item: **Mainspec**, **Minor upgrade**, **Offspec** or **Pass**. A short note can go with the answer. After an answer the window moves on to the next item that waits for one.
-3. Council members see more in the same window: the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
+2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer, and another click changes it.
+3. Council members have a second view in the same window, **Council view**, and are taken to it once they have answered on everything: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
 4. The leader clicks **Award**. The award is said in group chat and kept in the history.
 
 More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
@@ -64,6 +64,7 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
 - **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. Add one with "Add a button", and take any of them away with its "Delete". To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
+- **Who has the addon**: in a group, the Settings tab shows the version of everyone next to their name, and "no answer" for whoever has no addon or one older than 0.2.0.
 - **Council**: tick the members of your raid or party, or add and remove a name by hand.
 - **Export history**
 

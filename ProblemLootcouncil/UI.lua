@@ -8,6 +8,7 @@ local _, V = ...
 
 local WIDTH, HEIGHT = 1240, 580
 local ROWS, ITEM_ROWS, HROWS = 14, 11, 18       -- candidates, items and awards shown at once; the mouse wheel moves a list
+local LOOT_ROWS = 8                             -- items shown at once in the loot list
 local LEFT = 262                                -- width of the item list
 local TABS = { { 'session', 'Session' }, { 'history', 'History' }, { 'settings', 'Settings' } }
 local WHITE = 'Interface\\Buttons\\WHITE8X8'
@@ -19,6 +20,7 @@ local main, session, board, history, export, settings
 local tabButtons = {}
 local tab = 'session'
 local shownItem, offset, itemOffset, sessionId = 1, 0, 0, nil
+local view, lootOffset = 'loot', 0              -- the session tab shows the loot to answer on, or the council's table
 local hOffset, hFilter, exporting = 0, '', false
 
 -- ---------------------------------------------------------------- parts
@@ -141,7 +143,7 @@ local function wornText(worn)
 end
 
 -- ---------------------------------------------------------------- the session tab
-local itemRows, boardRows = {}, {}
+local itemRows, boardRows, lootRows = {}, {}, {}
 local COLS = { { 'Name', 100 }, { 'Answer', 86 }, { 'Spec', 86 }, { 'Wowhead', 110 }, { 'Got: main / all', 92 }, { 'Wears now', 106 }, { 'BiS in slot', 132 }, { 'Votes', 36 }, { 'Note', 52 } }
 
 local function select(idx)
@@ -152,14 +154,11 @@ local function select(idx)
   V.refresh()
 end
 
--- after an answer: on to the next item that still waits for one. Council members stay, they are reading the answers.
-local function nextUnanswered()
-  local s = V.session
-  if not s or V.isCouncil(V.me()) then return end
-  for step = 1, #s.items - 1 do
-    local idx = (shownItem - 1 + step) % #s.items + 1
-    if not s.items[idx].winner and not s.items[idx].answers[V.me()] then return select(idx) end
-  end
+-- how many items still wait for the answer of the player
+local function waitingItems()
+  local n, me = 0, V.me()
+  for _, item in ipairs(V.session.items) do if not item.winner and not item.answers[me] then n = n + 1 end end
+  return n
 end
 
 local function buildSession()
@@ -220,7 +219,7 @@ local function buildSession()
   d:SetHeight(134)
   session.detail = d
   d.icon = itemIcon(d, 40); d.icon:SetPoint('TOPLEFT', 12, -12)
-  d.item = label(d, 'GameFontNormalLarge', 860); d.item:SetPoint('TOPLEFT', 62, -10)
+  d.item = label(d, 'GameFontNormalLarge', 700); d.item:SetPoint('TOPLEFT', 62, -10)
   d.rank = label(d, 'GameFontHighlight', 860); d.rank:SetPoint('TOPLEFT', 62, -30)
   d.info = label(d, nil, 860); d.info:SetPoint('TOPLEFT', 62, -46)
   d.buttons = {}
@@ -228,7 +227,6 @@ local function buildSession()
     local b = button(d, '', 104, function()
       session.note:ClearFocus()
       V.respond(shownItem, n, session.note:GetText())
-      nextUnanswered()
     end)
     b:SetPoint('TOPLEFT', 12 + (n - 1) * 107, -70)
     d.buttons[n] = b
@@ -264,21 +262,54 @@ local function buildSession()
   board:EnableMouseWheel(true)
   board:SetScript('OnMouseWheel', function(_, delta) offset = math.max(0, offset - delta); V.refresh() end)
 
-  -- and for everyone else, in the same place
-  session.waiting = box(session, nil, 'The council decides')
-  session.waiting:SetPoint('TOPLEFT', LEFT + 20, -144)
-  session.waiting:SetPoint('BOTTOMRIGHT', -10, 10)
-  local wait = label(session.waiting, 'GameFontHighlight', 780)
-  wait:SetPoint('TOPLEFT', 12, -36)
-  wait:SetText('Answer on each item in the list. The council sees the answers and awards the items.')
-  session.waitState = label(session.waiting, nil, 780)
-  session.waitState:SetPoint('TOPLEFT', 12, -58)
+  d.toLoot = button(d, 'Back to the loot', 140, function() view = 'loot'; V.refresh() end)
+  d.toLoot:SetPoint('TOPRIGHT', -10, -8)
+
+  -- the loot to answer on: every item a row with its answer buttons. This is what everyone sees when loot is sent out.
+  local l = box(session, 'ProblemLootcouncilLootList', 'Loot')
+  l:SetPoint('TOPLEFT', 10, -4)
+  l:SetPoint('BOTTOMRIGHT', -10, 10)
+  session.loot = l
+  l.state = label(l, 'GameFontHighlight', 520)
+  l.state:SetPoint('TOPLEFT', 110, -10)
+  l.spec = button(l, 'Spec', 180, function() V.nextGuide(); V.refresh() end)
+  l.spec:SetPoint('TOPRIGHT', -10, -6)
+  l.toCouncil = button(l, 'Council view', 130, function() view = 'council'; V.refresh() end)
+  l.toCouncil:SetPoint('RIGHT', l.spec, 'LEFT', -6, 0)
+  l:EnableMouseWheel(true)
+  l:SetScript('OnMouseWheel', function(_, delta) lootOffset = math.max(0, lootOffset - delta); V.refresh() end)
+  for i = 1, LOOT_ROWS do
+    local r = CreateFrame('Frame', 'ProblemLootcouncilLootRow' .. i, l)
+    r:SetSize(1200, 58)
+    r:SetPoint('TOPLEFT', 10, -34 - (i - 1) * 60)
+    local ground = fill(r, 1, 1, 1, i % 2 == 0 and 0.06 or 0.03)
+    ground:SetAllPoints(r)
+    r.icon = itemIcon(r, 46); r.icon:SetPoint('LEFT', 6, 0)
+    r.name = label(r, 'GameFontNormal', 330); r.name:SetPoint('TOPLEFT', 62, -6)
+    r.rank = label(r, nil, 330); r.rank:SetPoint('TOPLEFT', 62, -24)
+    r.state = label(r, nil, 330); r.state:SetPoint('TOPLEFT', 62, -40)
+    r.buttons = {}
+    for n = 1, V.MAX_ANSWERS do
+      local b = button(r, '', 104, function()
+        r.note:ClearFocus()
+        V.respond(r.idx, n, r.note:GetText())
+        -- a council member who has answered on everything goes on to the answers of the raid
+        if V.session and V.isCouncil(V.me()) and waitingItems() == 0 then view = 'council' end
+        V.refresh()
+      end)
+      b:SetPoint('TOPLEFT', 410 + (n - 1) * 107, -6)
+      r.buttons[n] = b
+    end
+    r.noteLabel = label(r); r.noteLabel:SetPoint('TOPLEFT', 412, -38); r.noteLabel:SetText('Note')
+    r.note = editBox(r, 'ProblemLootcouncilLootNote' .. i, 300, 60)
+    r.note:SetPoint('TOPLEFT', 448, -33)
+    lootRows[i] = r
+  end
 end
 
 local function refreshItems(s)
   itemOffset = math.max(0, math.min(itemOffset, #s.items - ITEM_ROWS))
-  local me, waiting = V.me(), 0
-  for _, item in ipairs(s.items) do if not item.winner and not item.answers[me] then waiting = waiting + 1 end end
+  local me = V.me()
   for i = 1, ITEM_ROWS do
     local idx = i + itemOffset
     local item, r = s.items[idx], itemRows[i]
@@ -299,7 +330,48 @@ local function refreshItems(s)
   end
   session.list.title:SetText('Loot (' .. #s.items .. ')')
   session.moreItems:SetText(#s.items > ITEM_ROWS and ('Items ' .. (itemOffset + 1) .. '-' .. (itemOffset + ITEM_ROWS) .. ' of ' .. #s.items .. '. Scroll for more.') or '')
-  session.waitState:SetText(waiting == 0 and '|cff33ff99You have answered on every item.|r' or ('|cffff8040' .. waiting .. (waiting == 1 and ' item waits' or ' items wait') .. ' for your answer.|r'))
+end
+
+local function refreshLoot(s, council)
+  lootOffset = math.max(0, math.min(lootOffset, #s.items - LOOT_ROWS))
+  local me, g, count = V.me(), V.guide(V.myGuide()), V.answerCount()
+  for i = 1, LOOT_ROWS do
+    local idx = i + lootOffset
+    local item, r = s.items[idx], lootRows[i]
+    if item then
+      local _, link, icon = V.item(item.id)
+      local a = item.answers[me]
+      if r.key ~= s.id .. ':' .. idx then              -- the row shows another item than before: its note with it
+        r.key = s.id .. ':' .. idx
+        r.note:SetText(a and a.note or '')
+      end
+      r.idx, r.icon.id = idx, item.id
+      r.icon.tex:SetTexture(icon or QUESTION)
+      r.name:SetText(link)
+      r.rank:SetText('Wowhead, ' .. (g and g.name or 'no guide') .. ': ' .. V.rankText(V.myGuide(), item.id))
+      if item.winner then r.state:SetText('|cff33ff99Goes to ' .. item.winner .. '|r')
+      elseif a then r.state:SetText('|cff33ff99Your answer: ' .. V.answerName(a.resp) .. '|r. Click another to change it.')
+      else r.state:SetText('|cffff8040Waiting for your answer|r') end
+      for n, b in ipairs(r.buttons) do
+        local used = n <= count
+        if used then b:SetText(V.answerName(n)) end
+        b:SetShown(used and not item.winner)
+        if a and a.resp == n then b:LockHighlight() else b:UnlockHighlight() end
+      end
+      r.noteLabel:SetShown(not item.winner); r.note:SetShown(not item.winner)
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+  local waiting = waitingItems()
+  local text = waiting == 0 and '|cff33ff99You have answered on every item.|r' or ('|cffff8040' .. waiting .. (waiting == 1 and ' item waits' or ' items wait') .. ' for your answer.|r')
+  if s.test then text = '|cffff4040Test session|r, a made-up raid.  ' .. text end
+  if #s.items > LOOT_ROWS then text = text .. '  Items ' .. (lootOffset + 1) .. '-' .. (lootOffset + LOOT_ROWS) .. ' of ' .. #s.items .. ', scroll for more.' end
+  session.loot.state:SetText(text)
+  session.loot.title:SetText('Loot (' .. #s.items .. ')')
+  session.loot.spec:SetText('Spec: ' .. (g and g.name or 'none'))
+  session.loot.toCouncil:SetShown(council)
 end
 
 -- what Wowhead calls best in this slot for the spec of a candidate: this item, or the item that is
@@ -348,16 +420,22 @@ local function refreshSession()
     if sessionId and tab == 'session' then main:Hide() end      -- the session ended: its window closes
     sessionId = nil
     session.idle:Show(); session.test:SetShown(V.isLeader(V.me())); session.testHint:SetShown(V.isLeader(V.me()))
-    session.list:Hide(); session.detail:Hide(); session.note:Hide(); board:Hide(); session.waiting:Hide()
+    session.list:Hide(); session.detail:Hide(); session.note:Hide(); board:Hide(); session.loot:Hide()
     return
   end
   if sessionId ~= s.id then                                      -- a new session starts at its first item
     sessionId, shownItem, offset, itemOffset = s.id, 1, 0, 0
+    view, lootOffset = V.firstView or 'loot', 0
     session.note:SetText('')
   end
   if shownItem > #s.items then shownItem = 1 end
+  -- everyone answers on the loot list; a council member also has the table of answers, one view at a time
+  local council = V.isCouncil(V.me())
+  local loot = view == 'loot' or not council
   session.idle:Hide()
-  session.list:Show(); session.detail:Show()
+  session.loot:SetShown(loot)
+  session.list:SetShown(not loot); session.detail:SetShown(not loot); board:SetShown(not loot)
+  refreshLoot(s, council)
   session.testMark:SetShown(s.test == true)
   refreshItems(s)
 
@@ -375,13 +453,11 @@ local function refreshSession()
     if used then b:SetText(V.answerName(n)) end
     b:SetShown(used and not item.winner)
   end
-  d.noteLabel:SetShown(not item.winner); session.note:SetShown(not item.winner)
+  d.noteLabel:SetShown(not item.winner); session.note:SetShown(not loot and not item.winner)
   d.done:SetShown(item.winner ~= nil)
   d.done:SetText(item.winner and ('|cff33ff99Awarded to ' .. item.winner .. '.|r') or '')
   d.spec:SetText('Spec: ' .. (g and g.name or 'none'))
 
-  local council = V.isCouncil(V.me())
-  board:SetShown(council); session.waiting:SetShown(not council)
   if council then refreshBoard(s, item) end
 end
 
@@ -569,8 +645,8 @@ local function buildSettings()
   for i = 1, 40 do
     local m = CreateFrame('CheckButton', 'ProblemLootcouncilCouncilTick' .. i, c, 'UICheckButtonTemplate')
     m:SetSize(20, 20)
-    m:SetPoint('TOPLEFT', 12 + ((i - 1) % MEMBER_COLS) * 166, -80 - math.floor((i - 1) / MEMBER_COLS) * 21)
-    m.label = label(c, nil, 138)
+    m:SetPoint('TOPLEFT', 12 + ((i - 1) % MEMBER_COLS) * 192, -80 - math.floor((i - 1) / MEMBER_COLS) * 21)
+    m.label = label(c, nil, 166)
     m.label:SetPoint('LEFT', m, 'RIGHT', 2, 0)
     m:SetScript('OnClick', function(self)
       ProblemLootcouncilDB.council[self.who] = self:GetChecked() and true or nil
@@ -580,6 +656,10 @@ local function buildSettings()
   end
   settings.away = label(c, nil, 660)
   settings.away:SetPoint('TOPLEFT', 14, -300)
+  settings.versions = button(c, 'Check who has the addon', 190, function() V.askVersions(); V.refresh() end)
+  settings.versions:SetPoint('TOPLEFT', 12, -392)
+  settings.versionHint = label(c, nil, 540)
+  settings.versionHint:SetPoint('LEFT', settings.versions, 'RIGHT', 10, 0)
   local byName = label(c, 'GameFontHighlight')
   byName:SetPoint('TOPLEFT', 14, -332)
   byName:SetText('By name')
@@ -625,7 +705,8 @@ local function refreshSettings()
     if m then
       here[m.name] = true
       c.who = m.name
-      c.label:SetText(classColored(m.name, m.class))
+      local version = V.versions[m.name]
+      c.label:SetText(classColored(m.name, m.class) .. (version and ('  |cff33ff99' .. version .. '|r') or (V.versionAsked and '  |cffff4040no answer|r' or '')))
       c:SetChecked(m.name == me or ProblemLootcouncilDB.council[m.name] == true)
       c:SetEnabled(m.name ~= me)                    -- whoever leads the session is always on the council
     end
@@ -636,6 +717,10 @@ local function refreshSettings()
   if #members == 0 then settings.away:SetText('You are not in a group. In one, its members are listed above to tick.')
   elseif #away > 0 then settings.away:SetText('On the council but not in the group: ' .. table.concat(away, ', '))
   else settings.away:SetText('') end
+  settings.versions:SetShown(#members > 0)
+  settings.versionHint:SetText(#members == 0 and '' or (V.versionAsked
+    and ('Yours is ' .. V.VERSION .. '. "No answer" means no addon, or one older than 0.2.0.')
+    or 'Shows the version of everyone in the group next to their name.'))
 end
 
 -- ---------------------------------------------------------------- the window
@@ -652,7 +737,11 @@ local function tabButton(i, key, text)
   b:SetNormalFontObject('GameFontNormal')
   b:SetHighlightFontObject('GameFontHighlight')
   b:SetText(text)
-  b:SetScript('OnClick', function() tab = key; exporting = false; V.refresh() end)
+  b:SetScript('OnClick', function()
+    tab, exporting = key, false
+    if key == 'settings' and V.channel() then V.askVersions() end
+    V.refresh()
+  end)
   tabButtons[key] = b
 end
 
