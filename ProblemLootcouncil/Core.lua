@@ -411,7 +411,8 @@ function H.AWARD(from, sid, idx, name)
   end
   V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
   if from == V.me() and ProblemLootcouncilDB.announce and V.channel() and not V.session.test then
-    SendChatMessage('Problem Lootcouncil: ' .. link .. ' goes to ' .. name .. ' (' .. how .. ').', V.channel())
+    -- a raid warning in a raid, where the leader may send one; party chat in a party
+    SendChatMessage('Problem Lootcouncil: ' .. link .. ' goes to ' .. name .. ' (' .. how .. ').', IsInRaid() and 'RAID_WARNING' or V.channel())
   end
   changed()
 end
@@ -713,7 +714,7 @@ local function help()
   V.print('/plc minimap - show or hide the minimap button')
   V.print('/plc council add Name, council remove Name, council list')
   V.print('/plc spec - the Wowhead guide your ranks are read from')
-  V.print('/plc announce - say awards in group chat, on or off')
+  V.print('/plc announce - announce awards as a raid warning, on or off')
   V.print('/plc history - the history tab, with every award')
   V.print('/plc export - every award as text to copy into a spreadsheet')
   V.print('/plc test - a test session with a made-up raid and the loot of a raid boss, alone or with your group')
@@ -770,7 +771,7 @@ local function command(text)
     V.print(now == 'off' and 'Looting does not open a session.' or ('Looting as leader or master looter opens a session for items of ' .. now .. ' quality and better.'))
   elseif verb == 'announce' then
     ProblemLootcouncilDB.announce = not ProblemLootcouncilDB.announce
-    V.print('Awards are ' .. (ProblemLootcouncilDB.announce and 'said in group chat.' or 'not said in group chat.'))
+    V.print('Awards are ' .. (ProblemLootcouncilDB.announce and 'announced as a raid warning.' or 'not announced.'))
     changed()
   elseif verb == 'history' then V.history()
   elseif verb == 'export' then V.export()

@@ -11,7 +11,7 @@ This is an early version (0.2.0). Most of it has been run in a stand-in for the 
 1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand: `/plc start` and shift-click the items.
 2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
 3. Council members, the leader among them, get the **Council view** in the same window instead, and go to the loot list with **Answer on the loot** to give their own answers: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
-4. The leader clicks **Award**. The award is said in group chat and kept in the history.
+4. The leader clicks **Award**. The award is announced as a raid warning (in a party: in party chat) and kept in the history.
 
 More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
 
@@ -59,7 +59,7 @@ A test is a session of its own kind. A real session never takes over its made-up
 The Settings tab: `/plc settings`, or right-click the minimap button.
 
 - **Looting opens a session**: never, rare and better, or epic and better.
-- **Say awards in group chat**
+- **Announce awards as a raid warning**
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
@@ -85,7 +85,7 @@ Drag the minimap button to move it.
 | `/plc auto epic`, `auto rare`, `auto off` | Which loot opens a session by itself |
 | `/plc council add Name`, `council remove Name`, `council list` | The saved council |
 | `/plc spec` | Move to the next guide of your class |
-| `/plc announce` | Say awards in group chat, on or off |
+| `/plc announce` | Announce awards as a raid warning, on or off |
 | `/plc minimap` | Show or hide the minimap button |
 | `/plc history` | The history tab: every award, with a search on player or item |
 | `/plc export` | Every award as text to copy into a spreadsheet |

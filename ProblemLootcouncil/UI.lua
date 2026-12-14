@@ -146,7 +146,7 @@ end
 
 -- ---------------------------------------------------------------- the session tab
 local itemRows, boardRows, lootRows = {}, {}, {}
-local COLS = { { 'Name', 100 }, { 'Answer', 86 }, { 'Spec', 86 }, { 'Wowhead', 110 }, { 'Got: main / all', 92 }, { 'Wears now', 106 }, { 'BiS in slot', 132 }, { 'Votes', 36 }, { 'Note', 52 } }
+local COLS = { { 'Name', 96 }, { 'Answer', 84 }, { 'Spec', 80 }, { 'Wowhead', 92 }, { 'Got: main / all', 88 }, { 'Wears now', 92 }, { 'BiS in slot', 112 }, { 'Votes', 36 }, { 'Note', 120 } }
 
 local function select(idx)
   shownItem, offset = idx, 0
@@ -251,6 +251,15 @@ local function buildSession()
   columns(board, COLS, 14, -10)
   for i = 1, ROWS do
     local r, cx = tableRow(board, i, COLS, 928, 20, 10, -30)
+    -- a note longer than its column is read in full by pointing at the row
+    r:EnableMouse(true)
+    r:SetScript('OnEnter', function(self)
+      if not self.note or self.note == '' then return end
+      GameTooltip:SetOwner(self, 'ANCHOR_CURSOR')
+      GameTooltip:SetText(self.candidate .. ': ' .. self.note, 1, 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+    r:SetScript('OnLeave', hideTooltip)
     r.vote = button(r, 'Vote', 60, function() V.vote(shownItem, r.candidate) end)
     r.vote:SetPoint('LEFT', cx, 0)
     r.award = button(r, 'Award', 60, function() V.award(shownItem, r.candidate) end)
@@ -403,6 +412,7 @@ local function refreshBoard(s, item)
       r.cells[7]:SetText(bestText(c.guide, item.id))
       r.cells[8]:SetText(tostring(c.votes))
       r.cells[9]:SetText(c.note or '')
+      r.note = c.note
       r.vote:SetText(c.voted and 'Unvote' or 'Vote')
       r.vote:SetShown(not item.winner)
       r.award:SetShown(leader and not item.winner)
@@ -596,7 +606,7 @@ local function buildSettings()
   autoHint:SetPoint('TOPLEFT', 14, -60)
   autoHint:SetText('When you loot as group leader or master looter. Click to change.')
   settings.ticks = {
-    tick(o, 'ProblemLootcouncilSettingsAnnounce', -84, 'Say awards in group chat', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
+    tick(o, 'ProblemLootcouncilSettingsAnnounce', -84, 'Announce awards as a raid warning', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
     tick(o, 'ProblemLootcouncilSettingsTooltip', -110, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
     tick(o, 'ProblemLootcouncilSettingsMinimap', -136, 'Minimap button', function() return ProblemLootcouncilDB.minimap ~= false end,
       function(v) ProblemLootcouncilDB.minimap = v; V.updateMinimapButton() end),

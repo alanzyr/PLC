@@ -185,7 +185,7 @@ check(MOCK.findLike('FontString', '^Items 1%-11 of 30') ~= nil, 'a long item lis
 ProblemLootcouncilItem2.scripts.OnClick(ProblemLootcouncilItem2); check(MOCK.findLike('FontString', '^Showing 1%-14 of 25') ~= nil, 'a long list says how much is shown')
 ProblemLootcouncilBoard.scripts.OnMouseWheel(ProblemLootcouncilBoard, -1); check(MOCK.findLike('FontString', '^Showing 2%-15 of 25') ~= nil, 'the wheel moves it')
 NS.award(30, 'Bob')
-check(s.items[30].winner == 'Bob' and #MOCK.said == 1 and MOCK.said[1]:find('^RAID: Problem Lootcouncil: .* goes to Bob'), 'the leader says the award in raid chat')
+check(s.items[30].winner == 'Bob' and #MOCK.said == 1 and MOCK.said[1]:find('^RAID_WARNING: Problem Lootcouncil: .* goes to Bob'), 'the leader announces the award as a raid warning')
 slash('announce'); NS.award(2, 'Raider1'); check(#MOCK.said == 1, 'not when that is turned off')
 from('Lead', 'START', 'x', '12640'); check(NS.session == s, 'a former leader cannot replace the session')
 MOCK.roster[3][4] = true; from('Bob', 'START', 'ml', '12640'); check(NS.session.leader == 'Bob', 'the master looter can open one')
@@ -710,5 +710,19 @@ MOCK.chat = {}; slash('debug')
 check(chatHas('Version 0%.2%.0%. You: "Tester"') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
+
+-- awards in a party, and the note of a candidate in full
+MOCK.party = true
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+ProblemLootcouncilDB.announce = true; MOCK.said = {}
+slash('start item:12640'); s = NS.session
+from('Bob', 'RESP', s.id, '1', '1', 'warrior/arms', 'WARRIOR', '', 'a note that is far too long for the column it is in')
+local noteRow; for _, f in ipairs(MOCK.frames) do if f.candidate == 'Bob' and vis(f) then noteRow = f end end
+noteRow.scripts.OnEnter(noteRow)
+check(noteRow.note == 'a note that is far too long for the column it is in' and GameTooltip.text == 'Bob: a note that is far too long for the column it is in', 'pointing at a candidate shows the whole note')
+kept = #ProblemLootcouncilDB.history
+NS.award(1, 'Bob'); check(#MOCK.said == 1 and MOCK.said[1]:find('^PARTY: Problem Lootcouncil: .* goes to Bob'), 'in a party the award is said in party chat')
+table.remove(ProblemLootcouncilDB.history); slash('end')
+ProblemLootcouncilDB.announce = false; MOCK.party, MOCK.roster, MOCK.said = nil, nil, {}
 
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'
