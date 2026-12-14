@@ -150,19 +150,41 @@ function V.channel()
 end
 
 -- may this player run a session: the leader or master looter of the group, or anyone who is alone
+-- The game is asked in more than one way, and one yes is enough: the names of the roster, the unit itself, and the
+-- loot method. A player who leads and loots must never be turned away because one of them answers oddly.
+local function leads(unit) return UnitIsGroupLeader and UnitIsGroupLeader(unit) and true or false end
+local function isUnit(unit, name)
+  if name == V.me() and UnitIsUnit and UnitIsUnit(unit, 'player') then return true end
+  return short(UnitName(unit)) == name
+end
+-- the master looter as the loot method names them: 'player', 'partyN', 'raidN', or nothing
+local function masterLooter()
+  local get = GetLootMethod or (C_PartyInfo and C_PartyInfo.GetLootMethod)
+  if not get then return nil end
+  local method, party, raid = get()
+  if method ~= 'master' and method ~= 2 then return nil end
+  if raid and raid > 0 then return 'raid' .. raid end
+  if party == 0 then return 'player' end
+  if party and party > 0 then return 'party' .. party end
+  return nil
+end
 function V.isLeader(name)
+  if not name then return false end
   if not V.channel() then return name == V.me() end
+  if name == V.me() and leads('player') then return true end
+  local looter = masterLooter()
+  if looter and isUnit(looter, name) then return true end
   if IsInRaid() then
     for i = 1, GetNumGroupMembers() do
-      local n, rank, _, _, _, _, _, _, _, _, looter = GetRaidRosterInfo(i)
-      if n and short(n) == name then return rank == 2 or looter == true end
+      local n, rank, _, _, _, _, _, _, _, _, loots = GetRaidRosterInfo(i)
+      if (n and short(n) == name) or isUnit('raid' .. i, name) then
+        if rank == 2 or loots == true or leads('raid' .. i) then return true end
+      end
     end
     return false
   end
-  if name == V.me() then return UnitIsGroupLeader('player') and true or false end
   for i = 1, 4 do
-    local n = UnitName('party' .. i)
-    if n and short(n) == name then return UnitIsGroupLeader('party' .. i) and true or false end
+    if isUnit('party' .. i, name) and leads('party' .. i) then return true end
   end
   return false
 end

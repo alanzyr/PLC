@@ -589,4 +589,28 @@ end
 ProblemLootcouncilDB.answerCount = nil; ProblemLootcouncilDB.answers = {}
 MOCK.from = nil
 
+-- who leads: in a party, in a raid, as master looter, and when the roster of the game answers oddly
+MOCK.party = true
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0, 'WARRIOR' } }
+check(NS.isLeader('Tester') and not NS.isLeader('Bob') and not NS.isLeader('Nobody'), 'the leader of a party leads')
+slash('test'); check(NS.session and NS.session.test and not NS.session.alone, 'and starts a test session in it')
+slash('end')
+MOCK.roster = { { 'Bob', 2, 'WARRIOR' }, { 'Tester', 0, 'WARRIOR' }, { 'Cara', 0, 'WARRIOR' } }
+check(not NS.isLeader('Tester') and NS.isLeader('Bob') and not NS.isLeader('Cara'), 'another leader of the party is known by name')
+MOCK.loot = { 'master', 0 }; check(NS.isLeader('Tester') and NS.isLeader('Bob'), 'the master looter of a party may run a session too')
+MOCK.loot = { 'master', 2 }; check(NS.isLeader('Cara') and not NS.isLeader('Tester'), 'whoever that is')
+MOCK.loot = { 2, 0 }; check(NS.isLeader('Tester'), 'also when the game names the loot method by number')
+MOCK.loot = { 'group', 0 }; check(not NS.isLeader('Tester'), 'group loot has no master looter')
+local members = NS.groupMembers()
+check(#members == 3 and members[1].name == 'Tester' and members[2].name == 'Bob' and members[3].name == 'Cara', 'the members of a party are listed')
+MOCK.party, MOCK.loot = nil, nil
+-- a raid whose roster gives the names in another form than the player's own
+MOCK.roster = { { 'Tester-Other-Realm', 0, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
+MOCK.roster[1][2] = 2; MOCK.noLeaderUnit = true
+check(NS.isLeader('Tester'), 'the raid leader leads by the rank in the roster')
+MOCK.roster[1][2] = 0; check(not NS.isLeader('Tester'), 'and not without it')
+MOCK.loot = { 'master', nil, 1 }; check(NS.isLeader('Tester') and not NS.isLeader('Bob'), 'the master looter of a raid by the loot method')
+MOCK.loot = nil; MOCK.roster[1][4] = true; check(NS.isLeader('Tester'), 'and by the roster')
+MOCK.noLeaderUnit, MOCK.roster = nil, nil
+
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'

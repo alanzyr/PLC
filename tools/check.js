@@ -23,11 +23,25 @@ run(`
 MOCK.roster, MOCK.sent, MOCK.said, MOCK.worn = nil, {}, {}, {}
 time, date = os.time, os.date
 function UnitClass() return 'Class', MOCK.class end
-function IsInRaid() return MOCK.roster ~= nil end
+function IsInRaid() return MOCK.roster ~= nil and not MOCK.party end
+-- the units of the group: the roster in its order for a raid, and without the player for a party
+local function member(unit)
+  if not MOCK.roster then return nil end
+  local kind, i = unit:match('^(%a+)(%d+)$')
+  if unit == 'player' then for _, m in ipairs(MOCK.roster) do if m[1]:gsub('%-.*', '') == 'Tester' then return m end end end
+  if kind == 'raid' and not MOCK.party then return MOCK.roster[tonumber(i)] end
+  if kind == 'party' and MOCK.party then
+    local k = 0
+    for _, m in ipairs(MOCK.roster) do if m[1]:gsub('%-.*', '') ~= 'Tester' then k = k + 1; if k == tonumber(i) then return m end end end
+  end
+end
+function UnitName(unit) if unit == 'player' or not unit then return 'Tester' end; local m = member(unit); return m and m[1] or nil end
+function UnitIsUnit(a, b) local x, y = member(a), member(b); return x ~= nil and x == y end
+function GetLootMethod() if MOCK.loot then return MOCK.loot[1], MOCK.loot[2], MOCK.loot[3] end; return 'group' end
 function IsInGroup() return MOCK.roster ~= nil end
 function GetNumGroupMembers() return MOCK.roster and #MOCK.roster or 0 end
 function GetRaidRosterInfo(i) local m = MOCK.roster[i]; return m[1], m[2], 1, 60, 'Class', m[3], 'Zone', true, false, nil, m[4] or false end
-function UnitIsGroupLeader() return false end
+function UnitIsGroupLeader(unit) if MOCK.noLeaderUnit then return false end; local m = member(unit); return m ~= nil and m[2] == 2 end
 function GetInventoryItemID(_, slot) return MOCK.worn[slot] end
 function SendChatMessage(text, channel) MOCK.said[#MOCK.said + 1] = channel .. ': ' .. text end
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
