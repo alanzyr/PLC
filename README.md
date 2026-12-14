@@ -8,12 +8,23 @@ This is an early version (0.2.0). Most of it has been run in a stand-in for the 
 
 ## How a session goes
 
-1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand: `/plc start` and shift-click the items.
+1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand, see "Handing out items by hand" below.
 2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
 3. Council members, the leader among them, get the **Council view** in the same window instead, and go to the loot list with **Answer on the loot** to give their own answers: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
 4. The leader clicks **Award**. The award is announced as a raid warning (in a party: in party chat) and kept in the history.
 
 More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
+
+## Handing out items by hand
+
+Without a session, the Session tab of the leader or master looter has a list, **Items to hand out**. Put the items on it, take off what got there by mistake, and press **Start session**: the raid gets all of them at once. There are four ways to put an item on the list:
+
+- Drag it from your bags and drop it on the window.
+- Alt-click it in your bags or in the loot window, while the Session tab is open.
+- Click in the field, shift-click the items (or type their item ids) and press Enter.
+- **Add the raid loot in my bags** (or `/plc bags`) takes every item in your bags that drops in a raid. It cannot tell loot to hand out from raid gear of your own, so take off what does not belong.
+
+With a session of yours open there is no list: a dropped or alt-clicked item, and `/plc bags`, go straight into the session.
 
 ## Wowhead ranks
 
@@ -77,8 +88,9 @@ Drag the minimap button to move it.
 
 | Command | What it does |
 | --- | --- |
-| `/plc start [items]` | Open a session. Shift-click the items |
+| `/plc start [items]` | Open a session. Shift-click the items, or leave them out to start with the list in the window |
 | `/plc add [items]` | Add items to the session |
+| `/plc bags` | Put the raid loot in your bags on the list, or into the session you have open |
 | `/plc end` | Close the session |
 | `/plc show` | Open the window on the session |
 | `/plc settings` | The settings tab |

@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.2.0'               -- the same as in the toc file
+V.VERSION = '0.3.0'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -474,6 +474,135 @@ function V.add(list)
   if leading() then sendIds('ADD', V.session.id, list) end
 end
 
+-- ---------------------------------------------------------------- items put aside by hand
+-- Whoever may open a session collects the items first and opens it with all of them at once: V.pending holds their
+-- ids in the order they were put aside, and the same item can be there twice (two of it can drop). With a session
+-- of this player open there is nothing to collect: an item goes straight into the session.
+V.pending = {}
+
+-- may this player hand out items now: whoever opened the open session, or without one the leader or master looter
+function V.mayAdd()
+  local s = V.session
+  if s and not s.test then return s.leader == V.me() end
+  return V.isLeader(V.me())
+end
+
+-- put items aside, or into the open session; the number that was taken
+function V.stage(list)
+  if #list == 0 then return 0 end
+  local s = V.session
+  if not V.mayAdd() then
+    V.print((s and not s.test) and 'Only the one who opened the session can add items to it.' or 'Only the group leader or master looter can hand out items.')
+    return 0
+  end
+  if s and not s.test then V.add(list); return #list end
+  for _, id in ipairs(list) do
+    V.pending[#V.pending + 1] = id
+    V.item(id)
+  end
+  -- during a test the list is not on the screen
+  if s then V.print(#list .. (#list == 1 and ' item is' or ' items are') .. ' put aside. /plc start opens a session with ' .. (#V.pending == 1 and 'it' or 'all ' .. #V.pending) .. '.') end
+  changed()
+  return #list
+end
+
+function V.unstage(i)
+  if V.pending[i] then table.remove(V.pending, i); changed() end
+end
+
+function V.clearStaged()
+  V.pending = {}
+  changed()
+end
+
+-- open a session with what was put aside (or add it to the one this player has open)
+function V.startStaged()
+  if #V.pending == 0 then return V.print('No items are put aside.') end
+  local s = V.session
+  if s and not s.test then V.add(V.pending) else V.start(V.pending) end
+  s = V.session
+  if s and not s.test and s.leader == V.me() then V.pending = {}; changed() end
+end
+
+-- The items in the bags of the player that drop in a raid, one for every bag slot that holds one.
+local raidItem
+function V.raidItemsInBags()
+  if not raidItem then
+    raidItem = {}
+    for _, boss in ipairs(V.RAID_LOOT) do for _, id in ipairs(boss) do raidItem[id] = true end end
+  end
+  local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local idAt = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+  local linkAt = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
+  local list = {}
+  if not slots then return list end
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, slots(bag) or 0 do
+      local id = idAt and idAt(bag, slot)
+      if not id and linkAt then
+        local link = linkAt(bag, slot)
+        id = link and tonumber(link:match('item:(%d+)'))
+      end
+      if id and raidItem[id] then list[#list + 1] = id end
+    end
+  end
+  return list
+end
+
+-- Put the raid loot in the bags aside (or into the open session). What is on the list already is left out, so that
+-- asking twice adds nothing twice. The number that was taken.
+function V.stageBags()
+  local found, have = V.raidItemsInBags(), {}
+  local s = V.session
+  if s and not s.test then
+    for _, item in ipairs(s.items) do have[item.id] = (have[item.id] or 0) + 1 end
+  else
+    for _, id in ipairs(V.pending) do have[id] = (have[id] or 0) + 1 end
+  end
+  local list = {}
+  for _, id in ipairs(found) do
+    if (have[id] or 0) > 0 then have[id] = have[id] - 1 else list[#list + 1] = id end
+  end
+  if #list == 0 then
+    V.print(#found == 0 and 'There is no raid loot in your bags.' or 'The raid loot in your bags is on the list already.')
+    return 0
+  end
+  return V.stage(list)
+end
+
+-- A link the game hands out when an item is shift-clicked: into the field of the window, when the cursor is in it.
+-- The game can tell of one click in more than one way, and the link is taken once.
+local lastLink, lastAt
+function V.linkInserted(link)
+  local field = V.addField
+  if type(link) ~= 'string' or not field or not field:IsVisible() or not field:HasFocus() then return false end
+  local now = GetTime and GetTime() or 0
+  if link == lastLink and now == lastAt then return true end
+  lastLink, lastAt = link, now
+  field:Insert(link .. ' ')
+  return true
+end
+
+-- An item clicked with a modifier key, in a bag or in the loot window. Alt, while the window is open on its session
+-- tab: the item is put aside. Shift, with the cursor in the field of the window: its link goes into the field.
+function V.itemClicked(link)
+  if type(link) ~= 'string' then return end
+  if IsAltKeyDown and IsAltKeyDown() then
+    if not (V.sessionTabShown and V.sessionTabShown()) then return end
+    local id = tonumber(link:match('item:(%d+)'))
+    if id then V.stage({ id }) end
+  elseif IsShiftKeyDown and IsShiftKeyDown() then
+    V.linkInserted(link)
+  end
+end
+
+local function hookClicks()
+  if not hooksecurefunc then return end
+  if HandleModifiedItemClick then hooksecurefunc('HandleModifiedItemClick', function(link) V.itemClicked(link) end) end
+  if ChatEdit_InsertLink then hooksecurefunc('ChatEdit_InsertLink', function(link) V.linkInserted(link) end) end
+  if ChatFrameUtil and ChatFrameUtil.InsertLink then pcall(hooksecurefunc, ChatFrameUtil, 'InsertLink', function(link) V.linkInserted(link) end) end
+end
+
 function V.respond(idx, resp, note)
   if not V.session then return end
   note = (note or ''):gsub('[%^%c|]', ''):sub(1, 60)
@@ -705,8 +834,9 @@ end
 -- ---------------------------------------------------------------- the slash command
 local function help()
   V.print('commands')
-  V.print('/plc start [items] - open a session (shift-click the items)')
+  V.print('/plc start [items] - open a session (shift-click the items), or without items: with what you put aside in the window')
   V.print('/plc add [items] - add items to the session')
+  V.print('/plc bags - put the raid loot in your bags aside, or into the session you have open')
   V.print('/plc auto epic, auto rare, auto off - open a session by itself when you loot as leader')
   V.print('/plc end - close the session')
   V.print('/plc show - open the window on the session')
@@ -726,6 +856,7 @@ local function linkIds(text)
   if #list == 0 then list = ids(text) end
   return list
 end
+V.linkIds = linkIds
 
 function V.councilNames()
   local names = {}
@@ -753,8 +884,13 @@ local function command(text)
   text = strtrim(text or '')
   local verb, rest = text:match('^(%S*)%s*(.*)$')
   verb = verb:lower()
-  if verb == 'start' then V.start(linkIds(rest))
+  if verb == 'start' then
+    local list = linkIds(rest)
+    if #list == 0 and #V.pending > 0 then V.startStaged() else V.start(list) end
   elseif verb == 'add' then V.add(linkIds(rest))
+  elseif verb == 'bags' then
+    -- what was put aside is read in the window
+    if V.stageBags() > 0 and V.open and not (V.session and not V.session.test) then V.open(true) end
   elseif verb == 'end' then if V.session then V.finish() else V.print('No session is open.') end
   elseif verb == 'show' then if V.session and V.open then V.open(true) else V.print('No session is open.') end
   elseif verb == 'council' then council(rest)
@@ -817,6 +953,7 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     ProblemLootcouncilCharDB = ProblemLootcouncilCharDB or {}
     C_ChatInfo.RegisterAddonMessagePrefix(V.PREFIX)
     hookTooltips()
+    hookClicks()
     SLASH_PROBLEMLOOTCOUNCIL1, SLASH_PROBLEMLOOTCOUNCIL2 = '/plc', '/problemlootcouncil'
     SlashCmdList.PROBLEMLOOTCOUNCIL = command
   elseif event == 'CHAT_MSG_ADDON' and a == V.PREFIX then

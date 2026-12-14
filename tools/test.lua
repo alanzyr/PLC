@@ -638,7 +638,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.2.0', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.0', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -646,7 +646,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.2.0' and memberLabel('Tester'):find('0%.2%.0'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.3.0' and memberLabel('Tester'):find('0%.3%.0'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.1^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.1') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -707,7 +707,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.2%.0%. You: "Tester"') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.3%.0%. You: "Tester"') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -725,4 +725,97 @@ NS.award(1, 'Bob'); check(#MOCK.said == 1 and MOCK.said[1]:find('^PARTY: Problem
 table.remove(ProblemLootcouncilDB.history); slash('end')
 ProblemLootcouncilDB.announce = false; MOCK.party, MOCK.roster, MOCK.said = nil, nil, {}
 
-return 'Problem Lootcouncil: ' .. n .. ' checks passed'
+-- items put aside by hand: dropped on the window, alt-clicked, typed into the field, or read from the bags
+local function linkOf(id) return '|cffa335ee|Hitem:' .. id .. '::::::::60:::::|h[Item' .. id .. ']|h|r' end
+local win, stage = ProblemLootcouncilFrame, nil
+check(NS.session == nil and #NS.pending == 0, 'nothing is put aside to begin with')
+NS.open(true); stage = ProblemLootcouncilStage
+check(vis(stage) and vis(ProblemLootcouncilAddField), 'alone, the session tab shows the list of items to hand out and the field')
+check(not MOCK.find('Button', 'Start session'):IsEnabled(), 'with nothing put aside there is nothing to start')
+local cursor = { 'item', 278555 }
+function GetCursorInfo() if cursor then return cursor[1], cursor[2] end end
+function ClearCursor() cursor = nil end
+win.scripts.OnReceiveDrag(win)
+check(#NS.pending == 1 and NS.pending[1] == 278555 and cursor == nil and NS.session == nil, 'an item dropped on the window is put aside, the cursor lets go of it, and no session opens')
+check(ProblemLootcouncilStageRow1:IsShown() and ProblemLootcouncilStageRow1.icon.id == 278555 and not ProblemLootcouncilStageRow2:IsShown(), 'and it is a row of the list')
+check(stage.title.text == 'Items to hand out (1)' and MOCK.find('Button', 'Start session'):IsEnabled(), 'the list counts it, and the session can be started')
+cursor = { 'spell', 5 }; win.scripts.OnMouseUp(win)
+check(#NS.pending == 1 and cursor ~= nil, 'anything else on the cursor is left alone')
+cursor = { 'item', 278666 }; MOCK.click('History'); win.scripts.OnMouseUp(win)
+check(#NS.pending == 1 and cursor ~= nil, 'and so is an item dropped on another tab')
+MOCK.click('Session'); cursor = nil
+MOCK.keys.alt = true; HandleModifiedItemClick(linkOf(278666))
+check(#NS.pending == 2 and NS.pending[2] == 278666, 'an alt-click on an item puts it aside')
+win:Hide(); HandleModifiedItemClick(linkOf(18204))
+check(#NS.pending == 2, 'not with the window closed')
+NS.open(true); MOCK.click('Settings'); HandleModifiedItemClick(linkOf(18204))
+check(#NS.pending == 2, 'and not on another tab')
+MOCK.click('Session'); MOCK.keys.alt = false; HandleModifiedItemClick(linkOf(18204))
+check(#NS.pending == 2, 'a click without Alt does nothing')
+local field = ProblemLootcouncilAddField
+field.Insert = function(self, t) self.text = self.text .. t end
+MOCK.keys.shift = true; HandleModifiedItemClick(linkOf(18204))
+check(field.text == '', 'a shift-click with the cursor elsewhere leaves the field alone')
+field.HasFocus = function() return true end
+HandleModifiedItemClick(linkOf(18204)); MOCK.keys.shift = false
+check(field.text:find('item:18204', 1, true), 'a shift-click with the cursor in the field puts the link there')
+field.scripts.OnEnterPressed(field)
+check(#NS.pending == 3 and NS.pending[3] == 18204 and field.text == '', 'Enter puts it aside and empties the field')
+field:SetText('278615, 278607'); field.scripts.OnEnterPressed(field)
+check(#NS.pending == 5 and NS.pending[5] == 278607, 'item ids typed into the field work too')
+field:SetText('nothing here'); field.scripts.OnEnterPressed(field)
+check(#NS.pending == 5 and field.text == 'nothing here', 'text without an item is left in the field')
+field:SetText(''); field.HasFocus = nil
+local removeFirst = ProblemLootcouncilStageRow1.remove
+removeFirst.scripts.OnClick(removeFirst)
+check(#NS.pending == 4 and NS.pending[1] == 278666, 'Take off takes one item off the list')
+-- the bags: two of one raid item, something that is no raid loot, and an Onyxia item
+local carried = { [0] = { [1] = 278666, [2] = 12345, [3] = 17064 }, [1] = { [5] = 278666 } }
+local wasContainer = C_Container
+C_Container = { GetContainerNumSlots = function(bag) return carried[bag] and 16 or 0 end,
+  GetContainerItemLink = function(bag, slot) local id = carried[bag] and carried[bag][slot]; return id and linkOf(id) or nil end }
+local inBags = NS.raidItemsInBags()
+check(#inBags == 3, 'the bags hold three items that drop in a raid, got ' .. #inBags)
+MOCK.click('Add the raid loot in my bags')
+check(#NS.pending == 6 and NS.pending[5] == 17064 and NS.pending[6] == 278666, 'the raid loot in the bags is put aside, less the one that was on the list')
+MOCK.chat = {}; MOCK.click('Add the raid loot in my bags')
+check(#NS.pending == 6 and chatHas('on the list already'), 'asking again adds nothing twice')
+MOCK.click('Start session'); s = NS.session
+check(s ~= nil and not s.test and s.leader == 'Tester' and #s.items == 6 and #NS.pending == 0, 'Start session opens one session with all of it')
+check(s.items[1].id == 278666 and s.items[6].id == 278666, 'in the order of the list')
+check(vis(win) and not vis(stage), 'and the window goes on to the session')
+cursor = { 'item', 278656 }; win.scripts.OnMouseUp(win)
+check(#s.items == 7 and s.items[7].id == 278656 and #NS.pending == 0 and cursor == nil, 'with a session open a dropped item goes straight into it')
+cursor = { 'item', 278657 }; local firstItem = ProblemLootcouncilItem1; firstItem.scripts.OnClick(firstItem)
+check(#s.items == 8 and cursor == nil, 'also when it is let go over a row of the item list')
+MOCK.keys.alt = true; HandleModifiedItemClick(linkOf(279493)); MOCK.keys.alt = false
+check(#s.items == 9 and s.items[9].id == 279493, 'and so does an alt-clicked one')
+MOCK.chat = {}; slash('bags')
+check(#s.items == 9 and chatHas('on the list already'), '/plc bags adds no raid loot that the session has')
+carried[1][6] = 18205; slash('bags')
+check(#s.items == 10 and s.items[10].id == 18205, 'and adds what it does not have')
+slash('end')
+-- whoever cannot open a session
+MOCK.roster = { { 'Bob', 2, 'WARRIOR' }, { 'Tester', 0, 'WARRIOR' } }
+NS.open(true)
+check(vis(win) and not vis(stage) and not vis(ProblemLootcouncilAddField), 'a raider who cannot open a session sees no list to fill')
+MOCK.chat = {}
+check(NS.stage({ 278555 }) == 0 and #NS.pending == 0 and chatHas('Only the group leader or master looter can hand out items'), 'and is told so on trying')
+from('Bob', 'START', 'handsid', '12640'); MOCK.chat = {}
+cursor = { 'item', 278555 }; win.scripts.OnMouseUp(win)
+check(#NS.session.items == 1 and #NS.pending == 0 and chatHas('Only the one who opened the session can add items'), 'nor can anyone add to the session of another')
+from('Bob', 'END', 'handsid'); MOCK.roster, cursor = nil, nil
+-- /plc start without items, and a test session in between
+NS.stage({ 278555, 278666 }); slash('test')
+check(NS.session.test and #NS.pending == 2, 'a test session leaves what was put aside alone')
+MOCK.chat = {}; NS.stage({ 18204 })
+check(#NS.pending == 3 and chatHas('put aside'), 'during a test an item is put aside and the chat says so')
+slash('start'); s = NS.session
+check(not s.test and #s.items == 3 and #NS.pending == 0, '/plc start without items opens a session with what was put aside')
+slash('end'); MOCK.chat = {}; slash('start')
+check(NS.session == nil and chatHas('Name the items'), 'and with nothing put aside it asks for items as before')
+NS.stage({ 278555 }); MOCK.click('Clear')
+check(#NS.pending == 0, 'Clear empties the list')
+C_Container = wasContainer; GetCursorInfo, ClearCursor = nil, nil
+
+return'Problem Lootcouncil: ' .. n .. ' checks passed'

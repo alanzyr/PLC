@@ -9,6 +9,7 @@ local _, V = ...
 local WIDTH, HEIGHT = 1240, 580
 local ROWS, ITEM_ROWS, HROWS = 14, 11, 18       -- candidates, items and awards shown at once; the mouse wheel moves a list
 local LOOT_ROWS = 8                             -- items shown at once in the loot list
+local STAGE_ROWS = 9                            -- items put aside by hand, shown at once
 local LEFT = 262                                -- width of the item list
 local TABS = { { 'session', 'Session' }, { 'history', 'History' }, { 'settings', 'Settings' } }
 local WHITE = 'Interface\\Buttons\\WHITE8X8'
@@ -24,6 +25,7 @@ local shownItem, offset, itemOffset, sessionId = 1, 0, 0, nil
 -- loot list alone to everyone else.
 local view, lootOffset = 'council', 0
 local hOffset, hFilter, exporting = 0, '', false
+local stageOffset = 0
 
 -- ---------------------------------------------------------------- parts
 local function button(parent, text, w, onClick)
@@ -144,8 +146,24 @@ local function wornText(worn)
   return table.concat(parts, ' ')
 end
 
+-- An item on the mouse cursor (picked up from a bag) that is let go over the window is handed out: put aside, or
+-- added to the open session. The cursor gives the item back to its bag. True when there was an item to take.
+local function drop()
+  if tab ~= 'session' or not GetCursorInfo then return false end
+  local kind, id = GetCursorInfo()
+  if kind ~= 'item' or not tonumber(id) then return false end
+  if ClearCursor then ClearCursor() end
+  V.stage({ tonumber(id) })
+  return true
+end
+-- a frame that takes the mouse itself, and so has to take the dropped item too
+local function droppable(f)
+  f:SetScript('OnReceiveDrag', function() drop() end)
+  f:SetScript('OnMouseUp', function() drop() end)
+end
+
 -- ---------------------------------------------------------------- the session tab
-local itemRows, boardRows, lootRows = {}, {}, {}
+local itemRows, boardRows, lootRows, stageRows = {}, {}, {}, {}
 local COLS = { { 'Name', 96 }, { 'Answer', 84 }, { 'Spec', 80 }, { 'Wowhead', 92 }, { 'Got: main / all', 88 }, { 'Wears now', 92 }, { 'BiS in slot', 112 }, { 'Votes', 36 }, { 'Note', 120 } }
 
 local function select(idx)
@@ -175,9 +193,68 @@ local function buildSession()
   why:SetText('A session opens by itself when the group leader or master looter loots a boss.')
   local how = label(session.idle, nil, 900)
   how:SetPoint('TOPLEFT', 12, -56)
-  how:SetText('The leader can also open one by hand: /plc start, and shift-click the items.')
+  how:SetText('The leader or master looter can also open one by hand: put the items aside here, then press Start session.')
+
+  -- the items put aside by hand, for whoever may open a session
+  local st = box(session.idle, 'ProblemLootcouncilStage', 'Items to hand out')
+  st:SetPoint('TOPLEFT', 12, -84)
+  st:SetSize(560, 360)
+  session.stage = st
+  st:EnableMouseWheel(true)
+  st:SetScript('OnMouseWheel', function(_, delta) stageOffset = math.max(0, stageOffset - delta); V.refresh() end)
+  for i = 1, STAGE_ROWS do
+    local r = CreateFrame('Frame', 'ProblemLootcouncilStageRow' .. i, st)
+    r:SetSize(536, 31)
+    r:SetPoint('TOPLEFT', 12, -30 - (i - 1) * 32)
+    if i % 2 == 0 then local shade = fill(r, 1, 1, 1, 0.04); shade:SetAllPoints(r) end
+    r.icon = itemIcon(r, 26); r.icon:SetPoint('LEFT', 4, 0)
+    r.name = label(r, 'GameFontHighlight', 400); r.name:SetPoint('LEFT', 38, 0)
+    r.remove = button(r, 'Take off', 80, function() V.unstage(r.idx) end)
+    r.remove:SetPoint('RIGHT', -4, 0)
+    stageRows[i] = r
+  end
+  st.empty = label(st, 'GameFontHighlight', 520)
+  st.empty:SetPoint('TOPLEFT', 14, -36)
+  st.empty:SetText('Nothing is put aside yet.')
+  st.more = label(st, nil, 300)
+  st.more:SetPoint('BOTTOMLEFT', 14, 14)
+  st.start = button(st, 'Start session', 130, function() V.startStaged() end)
+  st.start:SetPoint('BOTTOMRIGHT', -10, 10)
+  st.clear = button(st, 'Clear', 70, function() V.clearStaged() end)
+  st.clear:SetPoint('RIGHT', st.start, 'LEFT', -6, 0)
+
+  -- the ways to put an item aside, next to the list
+  local ways = CreateFrame('Frame', nil, session.idle)
+  ways:SetPoint('TOPLEFT', 586, -84)
+  ways:SetSize(620, 360)
+  session.ways = ways
+  local waysTitle = label(ways, 'GameFontNormal'); waysTitle:SetPoint('TOPLEFT', 4, -10); waysTitle:SetText('Add items')
+  local way1 = label(ways, 'GameFontHighlight', 610); way1:SetPoint('TOPLEFT', 4, -36)
+  way1:SetText('Drag an item from your bags and drop it on this window.')
+  local way2 = label(ways, 'GameFontHighlight', 610); way2:SetPoint('TOPLEFT', 4, -58)
+  way2:SetText('Alt-click an item in your bags or in the loot window, while this tab is open.')
+  local way3 = label(ways, 'GameFontHighlight', 610); way3:SetPoint('TOPLEFT', 4, -80)
+  way3:SetText('Or click in the field, shift-click the items (or type their ids) and press Enter:')
+  local function addTyped()
+    local field = session.field
+    local list = V.linkIds(field:GetText() or '')
+    if #list > 0 and V.stage(list) > 0 then field:SetText('') end
+  end
+  session.field = editBox(ways, 'ProblemLootcouncilAddField', 420)
+  session.field:SetPoint('TOPLEFT', 10, -102)
+  session.field:SetScript('OnEnterPressed', addTyped)        -- the cursor stays in the field, for the next items
+  V.addField = session.field
+  local addButton = button(ways, 'Add to the list', 120, addTyped)
+  addButton:SetPoint('LEFT', session.field, 'RIGHT', 8, 0)
+  session.bags = button(ways, 'Add the raid loot in my bags', 230, function() V.stageBags() end)
+  session.bags:SetPoint('TOPLEFT', 4, -140)
+  local bagsHint = label(ways, nil, 610); bagsHint:SetPoint('TOPLEFT', 6, -168)
+  bagsHint:SetText('Every item in your bags that drops in a raid. Take off the list what is not to be handed out.')
+  local later = label(ways, nil, 610); later:SetPoint('TOPLEFT', 6, -198)
+  later:SetText('With a session of yours open, a dropped or alt-clicked item goes straight into it.')
+
   session.test = button(session.idle, 'Start a test session', 170, function() V.testSession() end)
-  session.test:SetPoint('TOPLEFT', 12, -84)
+  session.test:SetPoint('TOPLEFT', 12, -456)
   session.testHint = label(session.idle, nil, 700)
   session.testHint:SetPoint('LEFT', session.test, 'RIGHT', 10, 0)
   session.testHint:SetText('The loot of a raid boss and a made-up raid, to try the window. Nothing is kept.')
@@ -203,7 +280,8 @@ local function buildSession()
     r.tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     r.name = label(r, 'GameFontHighlight', LEFT - 60); r.name:SetPoint('TOPLEFT', 42, -5)
     r.state = label(r, nil, LEFT - 60); r.state:SetPoint('TOPLEFT', 42, -22)
-    r:SetScript('OnClick', function(self) select(self.idx) end)
+    r:SetScript('OnClick', function(self) if not drop() then select(self.idx) end end)
+    r:SetScript('OnReceiveDrag', function() drop() end)
     r:SetScript('OnEnter', function(self) self.hover:Show(); itemTooltip(self) end)
     r:SetScript('OnLeave', function(self) self.hover:Hide(); hideTooltip() end)
     itemRows[i] = r
@@ -260,6 +338,7 @@ local function buildSession()
       GameTooltip:Show()
     end)
     r:SetScript('OnLeave', hideTooltip)
+    droppable(r)
     r.vote = button(r, 'Vote', 60, function() V.vote(shownItem, r.candidate) end)
     r.vote:SetPoint('LEFT', cx, 0)
     r.award = button(r, 'Award', 60, function() V.award(shownItem, r.candidate) end)
@@ -270,6 +349,10 @@ local function buildSession()
   board.more = label(board, nil, 500); board.more:SetPoint('BOTTOMLEFT', 14, 14)
   board.finish = button(board, 'End session', 110, function() V.finish() end)
   board.finish:SetPoint('BOTTOMRIGHT', -10, 10)
+  board.addHint = label(board, nil, 330)                -- for whoever opened the session
+  board.addHint:SetPoint('RIGHT', board.finish, 'LEFT', -12, 0)
+  board.addHint:SetJustifyH('RIGHT')
+  board.addHint:SetText('More loot: drop it on the window, or alt-click it.')
   board:EnableMouseWheel(true)
   board:SetScript('OnMouseWheel', function(_, delta) offset = math.max(0, offset - delta); V.refresh() end)
 
@@ -424,6 +507,34 @@ local function refreshBoard(s, item)
   board.empty:SetText(#list == 0 and 'No answers yet.' or '')
   board.more:SetText(#list > ROWS and ('Showing ' .. (offset + 1) .. '-' .. math.min(offset + ROWS, #list) .. ' of ' .. #list .. '. Scroll for more.') or '')
   board.finish:SetShown(leader)
+  board.addHint:SetShown(leader and not s.test)
+end
+
+-- what was put aside by hand, and the ways to put more aside: only for whoever may open a session
+local function refreshStage()
+  local may = V.isLeader(V.me())
+  session.stage:SetShown(may); session.ways:SetShown(may)
+  if not may then return end
+  local list = V.pending
+  stageOffset = math.max(0, math.min(stageOffset, #list - STAGE_ROWS))
+  for i = 1, STAGE_ROWS do
+    local idx = i + stageOffset
+    local id, r = list[idx], stageRows[i]
+    if id then
+      local _, link, icon = V.item(id)
+      r.idx, r.icon.id = idx, id
+      r.icon.tex:SetTexture(icon or QUESTION)
+      r.name:SetText(link)
+      r:Show()
+    else
+      r:Hide()
+    end
+  end
+  session.stage.title:SetText('Items to hand out (' .. #list .. ')')
+  session.stage.empty:SetShown(#list == 0)
+  session.stage.more:SetText(#list > STAGE_ROWS and ('Items ' .. (stageOffset + 1) .. '-' .. (stageOffset + STAGE_ROWS) .. ' of ' .. #list .. '. Scroll for more.') or '')
+  session.stage.start:SetEnabled(#list > 0)
+  session.stage.clear:SetEnabled(#list > 0)
 end
 
 local function refreshSession()
@@ -433,6 +544,7 @@ local function refreshSession()
     sessionId = nil
     session.idle:Show(); session.test:SetShown(V.isLeader(V.me())); session.testHint:SetShown(V.isLeader(V.me()))
     session.list:Hide(); session.detail:Hide(); session.note:Hide(); board:Hide(); session.loot:Hide()
+    refreshStage()
     return
   end
   if sessionId ~= s.id then                                      -- a new session starts at its first item
@@ -772,6 +884,7 @@ local function build()
   main:SetMovable(true); main:EnableMouse(true); main:RegisterForDrag('LeftButton'); main:SetClampedToScreen(true)
   main:SetScript('OnDragStart', main.StartMoving)
   main:SetScript('OnDragStop', main.StopMovingOrSizing)
+  droppable(main)                                                -- an item let go anywhere on the session tab
   main:Hide()
   table.insert(UISpecialFrames, 'ProblemLootcouncilFrame')       -- Escape closes it
 
@@ -829,6 +942,9 @@ end
 function V.open(grab)
   if main and main:IsShown() and not grab then V.refresh() else show('session') end
 end
+
+-- is the window open on its session tab: only then does an alt-click hand out an item
+function V.sessionTabShown() return main ~= nil and main:IsShown() and tab == 'session' end
 
 -- the minimap button: open or close the window where it was, on the session when one is open
 function V.toggle()
