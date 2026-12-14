@@ -31,6 +31,18 @@ function V.answerName(n)
   return names[n] or V.defaultAnswerName(n, V.answerCount())
 end
 function V.setAnswerName(n, text) ProblemLootcouncilDB.answers[n] = cleanName(text) end
+-- take one answer button away: those after it move up a place and keep their names
+function V.removeAnswer(n)
+  local count = ProblemLootcouncilDB.answerCount or 4
+  if count <= V.MIN_ANSWERS or n < 1 or n > count then return end
+  local names = {}
+  for i = 1, count do names[i] = ProblemLootcouncilDB.answers[i] or V.defaultAnswerName(i, count) end
+  table.remove(names, n)
+  ProblemLootcouncilDB.answerCount, ProblemLootcouncilDB.answers = count - 1, {}
+  for i, name in ipairs(names) do
+    if name ~= V.defaultAnswerName(i, count - 1) then ProblemLootcouncilDB.answers[i] = name end
+  end
+end
 function V.setAnswerCount(count)
   count = math.max(V.MIN_ANSWERS, math.min(V.MAX_ANSWERS, count))
   ProblemLootcouncilDB.answerCount = count

@@ -552,11 +552,12 @@ check(ProblemLootcouncilDB.answerCount == 5 and shownAnswers() == 5 and NS.answe
 ProblemLootcouncilAnswerName4:SetText('PvP'); ProblemLootcouncilAnswerName4.scripts.OnTextChanged(ProblemLootcouncilAnswerName4)
 MOCK.click('Add a button'); MOCK.click('Add a button')
 check(ProblemLootcouncilDB.answerCount == 6 and not MOCK.find('Button', 'Add a button'):IsEnabled(), 'six at the most')
-MOCK.click('Remove the last')
+local function drop(n) local b = _G['ProblemLootcouncilAnswerName' .. n].remove; b.scripts.OnClick(b) end
+drop(6)
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
 MOCK.sent = {}; slash('start item:12640')
 sentNames = nil; for _, m in ipairs(MOCK.sent) do if m:find('^NAMES') then sentNames = m end end
-check(sentNames and sentNames:find('%^5%^%^%^%^PvP%^$') and NS.session.count == 5, 'the session carries how many there are')
+check(sentNames and sentNames:find('%^5%^%^%^%^PvP%^Option 5$') and NS.session.count == 5, 'the session carries how many there are')
 local function answerButtons() local k = 0; for _, f in ipairs(MOCK.frames) do if f.__kind == 'Button' and vis(f) and f:IsShown() and f.width == 104 and f.height == 22 then k = k + 1 end end; return k end
 check(answerButtons() == 5 and MOCK.find('Button', 'PvP') ~= nil, 'and shows that many buttons: ' .. answerButtons())
 from('Bob', 'RESP', NS.session.id, '1', '5', 'warrior/arms', 'WARRIOR', '', ''); check(NS.session.items[1].answers.Bob.resp == 5, 'the fifth answer is taken')
@@ -569,8 +570,12 @@ kept = #ProblemLootcouncilDB.history
 NS.award(1, 'Bob')
 check(#ProblemLootcouncilDB.history == kept + 1 and ProblemLootcouncilDB.history[kept + 1].as == 'PvP', 'the history keeps the name the answer had')
 slash('end')
-MOCK.click('Settings'); for _ = 1, 5 do MOCK.click('Remove the last') end
-check(ProblemLootcouncilDB.answerCount == 2 and ProblemLootcouncilDB.answers[4] == nil and NS.answerName(1) == 'Mainspec' and NS.answerName(2) == 'Pass', 'two at the least: one answer and a pass')
+MOCK.click('Settings'); drop(2)
+check(ProblemLootcouncilDB.answerCount == 4 and NS.answerName(1) == 'Mainspec' and NS.answerName(2) == 'Offspec' and NS.answerName(3) == 'PvP' and NS.answerName(4) == 'Option 5', 'any button can be taken away: those after it move up with their names')
+check(ProblemLootcouncilAnswerName2:GetText() == 'Offspec' and ProblemLootcouncilAnswerName3:GetText() == 'PvP' and ProblemLootcouncilAnswerName4:GetText() == 'Option 5' and shownAnswers() == 4, 'and the settings show them so')
+drop(4); check(ProblemLootcouncilDB.answerCount == 3 and NS.answerName(3) == 'PvP', 'the last one too: the one before it is then the last')
+drop(1); drop(1); drop(1)
+check(ProblemLootcouncilDB.answerCount == 2 and NS.answerName(1) == 'Offspec' and NS.answerName(2) == 'PvP' and not ProblemLootcouncilAnswerName1.remove:IsEnabled(), 'two at the least')
 MOCK.click('History'); check(MOCK.findLike('FontString', '^PvP$') ~= nil, 'and the history still reads the old name')
 table.remove(ProblemLootcouncilDB.history)
 MOCK.roster = nil

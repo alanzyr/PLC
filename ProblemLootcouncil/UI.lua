@@ -540,12 +540,12 @@ local function buildSettings()
     e.was = label(o, 'GameFontHighlight', 110)
     e.was:SetPoint('TOPLEFT', 14, -238 - n * 26)
     e:SetScript('OnTextChanged', function(self) V.setAnswerName(n, self:GetText()) end)
+    e.remove = button(o, 'Delete', 70, function() V.removeAnswer(n); V.refresh() end)
+    e.remove:SetPoint('LEFT', e, 'RIGHT', 8, 0)
     settings.answers[n] = e
   end
   settings.more = button(o, 'Add a button', 120, function() V.setAnswerCount((ProblemLootcouncilDB.answerCount or 4) + 1); V.refresh() end)
   settings.more:SetPoint('TOPLEFT', 12, -424)
-  settings.fewer = button(o, 'Remove the last', 130, function() V.setAnswerCount((ProblemLootcouncilDB.answerCount or 4) - 1); V.refresh() end)
-  settings.fewer:SetPoint('LEFT', settings.more, 'RIGHT', 6, 0)
   local answersHint = label(o, nil, 396)
   answersHint:SetPoint('TOPLEFT', 14, -454)
   answersHint:SetText('Leave a name empty for the one on the left. Everyone in a session you open gets yours.')
@@ -613,9 +613,9 @@ local function refreshSettings()
     if strtrim(e:GetText() or '') ~= own then e:SetText(own) end
     e.was:SetText(V.defaultAnswerName(n, count))
     e:SetShown(n <= count); e.was:SetShown(n <= count)
+    e.remove:SetShown(n <= count); e.remove:SetEnabled(count > V.MIN_ANSWERS)
   end
   settings.more:SetEnabled(count < V.MAX_ANSWERS)
-  settings.fewer:SetEnabled(count > V.MIN_ANSWERS)
   local names = V.councilNames()
   settings.council:SetText('The session leader' .. (#names > 0 and (', ' .. table.concat(names, ', ')) or ' only'))
 

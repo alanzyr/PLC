@@ -63,7 +63,7 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
-- **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
+- **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. Add one with "Add a button", and take any of them away with its "Delete". To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
 - **Council**: tick the members of your raid or party, or add and remove a name by hand.
 - **Export history**
 
