@@ -9,8 +9,8 @@ This is an early version (0.2.0). Most of it has been run in a stand-in for the 
 ## How a session goes
 
 1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand: `/plc start` and shift-click the items.
-2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer, and another click changes it.
-3. Council members have a second view in the same window, **Council view**, and are taken to it once they have answered on everything: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
+2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
+3. Council members, the leader among them, get the **Council view** in the same window instead, and go to the loot list with **Answer on the loot** to give their own answers: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
 4. The leader clicks **Award**. The award is said in group chat and kept in the history.
 
 More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
@@ -63,6 +63,7 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
 - **Spec**: the guide this character's ranks are read from.
+- **Pass by yourself on items your class cannot use**: on by default. A druid is not asked about a plate helm or an axe: the addon answers with the last button, the pass, and the item never shows in the list. It only does so when the kind of item is one the class certainly cannot use (armor above its own, shields, relics of another class, weapon kinds it cannot learn, items for other classes), and never for an item a Wowhead guide of the class lists.
 - **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. Add one with "Add a button", and take any of them away with its "Delete". To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
 - **Who has the addon**: in a group, the Settings tab shows the version of everyone next to their name, and "no answer" for whoever has no addon or one older than 0.2.0.
 - **Council**: tick the members of your raid or party, or add and remove a name by hand.

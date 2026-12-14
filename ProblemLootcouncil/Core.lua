@@ -257,20 +257,91 @@ local function addItems(text)
   end
 end
 
+-- Items the class of the player cannot use are passed on without asking, so that no one waits for that answer.
+-- The rule is a careful one: an item is only passed on when its kind is one the class certainly cannot use, and
+-- never when a Wowhead guide of the class lists it. Kinds that WoW: Forever may have opened to a class are left alone.
+local ARMOR_MAX = { WARRIOR = 4, PALADIN = 4, HUNTER = 3, SHAMAN = 3, ROGUE = 2, DRUID = 2, PRIEST = 1, MAGE = 1, WARLOCK = 1 }
+-- shields, librams, idols and totems, by the armor subclass of the game
+local ARMOR_OF = { [6] = { WARRIOR = true, PALADIN = true, SHAMAN = true }, [7] = { PALADIN = true }, [8] = { DRUID = true }, [9] = { SHAMAN = true } }
+-- weapon subclasses of the game: 0/1 axes, 2 bows, 3 guns, 4/5 maces, 6 polearms, 7/8 swords, 10 staves, 13 fist
+-- weapons, 15 daggers, 16 thrown, 18 crossbows, 19 wands. Others are not judged.
+local WEAPON_KINDS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18, 19 }
+local WEAPONS = {
+  WARRIOR = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18 },
+  PALADIN = { 0, 1, 4, 5, 6, 7, 8 },
+  HUNTER = { 0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18 },
+  ROGUE = { 0, 2, 3, 4, 7, 13, 15, 16, 18 },             -- one-handed axes are new to rogues in Forever
+  PRIEST = { 4, 10, 15, 19 },
+  SHAMAN = { 0, 1, 4, 5, 10, 13, 15 },
+  MAGE = { 7, 10, 15, 19 },
+  WARLOCK = { 7, 10, 15, 19 },
+  DRUID = { 4, 5, 6, 10, 13, 15 },                       -- polearms: reported for Forever, not confirmed, so left alone
+}
+local judged, usable = {}, {}
+for _, kind in ipairs(WEAPON_KINDS) do judged[kind] = true end
+for class, kinds in pairs(WEAPONS) do
+  usable[class] = {}
+  for _, kind in ipairs(kinds) do usable[class][kind] = true end
+end
+-- "Classes: Warrior, Paladin" in the tooltip of an item, without the class of the player
+local function notForClass(id)
+  if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink and ITEM_CLASSES_ALLOWED) then return false end
+  local data = C_TooltipInfo.GetHyperlink('item:' .. id)
+  local mine = UnitClass('player')
+  local pattern = '^' .. ITEM_CLASSES_ALLOWED:gsub('%%s', '\1'):gsub('[%(%)%.%+%-%*%?%[%]%^%$]', '%%%0'):gsub('\1', '(.+)') .. '$'
+  for _, line in ipairs(data and data.lines or {}) do
+    local classes = line.leftText and line.leftText:match(pattern)
+    if classes then
+      for name in classes:gmatch('[^,]+') do if strtrim(name) == mine then return false end end
+      return true
+    end
+  end
+  return false
+end
+function V.cannotUse(id)
+  local class = V.myClass()
+  if not ARMOR_MAX[class] then return false end
+  for _, g in ipairs(V.guidesFor(class)) do if V.rank(g.key, id) then return false end end
+  local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not get then return false end
+  local _, _, _, _, _, kind, sub = get(id)
+  if kind == 2 and judged[sub] and not usable[class][sub] then return true end
+  if kind == 4 and sub and sub >= 1 and sub <= 4 and sub > ARMOR_MAX[class] then return true end
+  if kind == 4 and ARMOR_OF[sub] and not ARMOR_OF[sub][class] then return true end
+  return notForClass(id)
+end
+-- A moment after items arrive, when the answer buttons of the session are known: pass on what the class cannot use.
+local function autoPass(sid, first)
+  local function pass()
+    local s = V.session
+    if not s or s.id ~= sid or ProblemLootcouncilDB.autoPass == false then return end
+    for idx = first, #s.items do
+      local item = s.items[idx]
+      if not item.winner and not item.answers[V.me()] and V.cannotUse(item.id) then V.respond(idx, V.answerCount(), 'auto: cannot use') end
+    end
+    if V.afterAutoPass then V.afterAutoPass() end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(1, pass) else pass() end
+end
+
 function V.isCouncil(name) return V.session ~= nil and V.session.council[name] == true end
 
 local H = {}
 function H.START(from, sid, list)
   if not V.isLeader(from) or not sid then return end
   V.session = { id = sid, leader = from, council = { [from] = true }, items = {} }
+  local first = #V.session.items + 1
   addItems(list)
+  autoPass(sid, first)
   V.print(from .. ' opened a loot session with ' .. #V.session.items .. (#V.session.items == 1 and ' item.' or ' items.'))
   if V.open then V.open(true) end
   changed()
 end
 function H.ADD(from, sid, list)
   if not mine(sid) or from ~= V.session.leader then return end
+  local first = #V.session.items + 1
   addItems(list)
+  autoPass(sid, first)
   if V.open then V.open() end
   changed()
 end
@@ -460,7 +531,9 @@ function H.TEST(from, sid, list)
   if V.session and not V.session.test then return end           -- a test never takes the place of a live session
   V.session = { id = sid, leader = from, items = {}, test = true, alone = not V.channel(),
     council = { [from] = true, [V.TEST_NAMES[1]] = true, [V.TEST_NAMES[13]] = true } }
+  local first = #V.session.items + 1
   addItems(list)
+  autoPass(sid, first)
   if from ~= V.me() then V.print(from .. ' opened a test session with a made-up raid. Answer as you like: nothing is kept.') end
   if V.open then V.open(true) end
   changed()

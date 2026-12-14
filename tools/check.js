@@ -47,7 +47,7 @@ function SendChatMessage(text, channel) MOCK.said[#MOCK.said + 1] = channel .. '
 RAID_CLASS_COLORS = { WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
 C_Item = {
   GetItemInfo = function(id) if MOCK.known and MOCK.known[id] then return 'Item' .. id, '[Item' .. id .. ']' end end,
-  GetItemInfoInstant = function(id) return id, 'Armor', 'Plate', MOCK.loc or 'INVTYPE_FINGER', 'icon' .. id end,
+  GetItemInfoInstant = function(id) local k = MOCK.kind and MOCK.kind[tonumber(id)] or { 4, 0 }; return id, 'Armor', 'Plate', MOCK.loc or 'INVTYPE_FINGER', 'icon' .. id, k[1], k[2] end,
 }
 C_ChatInfo = {
   RegisterAddonMessagePrefix = function(p) MOCK.prefix = p end,

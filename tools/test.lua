@@ -7,7 +7,6 @@ local function chatHas(pattern) for _, m in ipairs(MOCK.chat) do if m:find(patte
 local function vis(f) while f do if not f:IsShown() then return false end; f = f.parent end; return true end
 local function slash(text) SlashCmdList.PROBLEMLOOTCOUNCIL(text) end
 MOCK.class = 'WARRIOR'
-NS.firstView = 'council'      -- the older checks read the council's table; the loot list has its own further down
 
 -- the data
 local classes, count = {}, 0
@@ -133,8 +132,7 @@ check(s.items[1].winner == 'Cara' and #ProblemLootcouncilDB.history == 2 and #MO
 from('Bob', 'END', 's1'); check(NS.session ~= nil, 'only the leader ends the session')
 from('Lead', 'END', 's1'); check(NS.session == nil and not vis(ProblemLootcouncilLoot), 'the leader ends it')
 
--- everyone answers on the loot list: every item a row with its own answer buttons
-NS.firstView = nil
+-- a raider answers on the loot list: every item a row with its own answer buttons
 from('Lead', 'START', 'adv', '12587,12640,19325')
 local wide, high = ProblemLootcouncilFrame.width, ProblemLootcouncilFrame.height
 local function row(i) return _G['ProblemLootcouncilLootRow' .. i] end
@@ -147,22 +145,27 @@ check(wide == 1240 and high == 580 and vis(ProblemLootcouncilLootList) and not v
 check(vis(row(1)) and vis(row(3)) and not vis(row(4)) and row(2).name.text == select(2, NS.item(12640)) and row(2).rank.text:find('^Wowhead, '), 'one row for every item, with its rank')
 check(not vis(MOCK.find('Button', 'Council view')) and MOCK.findLike('FontString', '3 items wait for your answer') ~= nil, 'and how many wait for an answer')
 press(2, 'Pass')
-check(items[2].answers.Tester.resp == 4 and items[1].answers.Tester == nil and vis(row(2)) and row(2).state.text:find('Your answer: Pass'), 'a button answers on the item of its row, which stays in the list')
-row(3).note:SetText('for pvp'); press(3, 'Offspec')
-check(items[3].answers.Tester.resp == 3 and items[3].answers.Tester.note == 'for pvp', 'the note of the row goes with the answer')
-press(3, 'Mainspec'); check(items[3].answers.Tester.resp == 1 and MOCK.findLike('FontString', '1 item waits for your answer') ~= nil, 'another click changes the answer')
+check(items[2].answers.Tester.resp == 4 and items[1].answers.Tester == nil, 'a button answers on the item of its row')
+check(vis(row(1)) and vis(row(2)) and not vis(row(3)) and row(1).name.text == select(2, NS.item(12587)) and row(2).name.text == select(2, NS.item(19325)), 'and the row is gone: the items that wait move up')
+check(MOCK.findLike('FontString', '2 items wait for your answer') ~= nil and row(2).state.text == 'Item 3 of 3', 'each row says which item of the session it is')
+row(2).note:SetText('for pvp'); press(2, 'Offspec')
+check(items[3].answers.Tester.resp == 3 and items[3].answers.Tester.note == 'for pvp' and not vis(row(2)), 'the note of the row goes with the answer')
+check(row(1).note:GetText() == '' and MOCK.findLike('FontString', '1 item waits for your answer') ~= nil, 'and does not stay behind for another item')
+from('Lead', 'AWARD', 'adv', '1', 'Bob'); check(not vis(row(1)) and vis(ProblemLootcouncilFrame), 'an item awarded before the answer leaves the list too')
+from('Lead', 'ADD', 'adv', '13965'); check(vis(row(1)) and row(1).name.text == select(2, NS.item(13965)), 'more loot comes into the list')
+press(1, 'Mainspec'); check(items[4].answers.Tester.resp == 1 and not vis(ProblemLootcouncilFrame), 'with the last answer the window of a raider closes')
+from('Lead', 'ADD', 'adv', '18404'); check(vis(ProblemLootcouncilFrame) and vis(row(1)) and not vis(row(2)), 'and opens again for more loot')
 from('Lead', 'COUNCIL', 'adv', 'Tester')
-check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilLootList) and vis(MOCK.find('Button', 'Council view')), 'a council member has the same list, and a way to the answers')
-press(1, 'Mainspec'); check(vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'having answered on everything, a council member is shown the answers of the raid')
-MOCK.click('Back to the loot'); check(vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and MOCK.findLike('FontString', 'You have answered on every item') ~= nil, 'and can go back to the loot')
-MOCK.click('Council view'); check(vis(ProblemLootcouncilBoard), 'and to the council view again')
-from('Lead', 'AWARD', 'adv', '1', 'Tester'); MOCK.click('Back to the loot')
-check(row(1).state.text:find('Goes to Tester') and not row(1).buttons[1]:IsShown() and row(2).buttons[1]:IsShown(), 'an awarded item keeps its row, without buttons')
-MOCK.click('Settings'); from('Lead', 'ADD', 'adv', '13965'); check(vis(ProblemLootcouncilSettings) and #NS.session.items == 4, 'more loot does not pull an open window off its tab')
+check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'a council member gets the answers of the raid, in a window of the same size')
+MOCK.click('Answer on the loot'); check(vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and vis(row(1)) and vis(MOCK.find('Button', 'Council view')), 'and goes to the loot list to answer')
+MOCK.click('Council view'); check(vis(ProblemLootcouncilBoard), 'and back')
+MOCK.click('Answer on the loot'); press(1, 'Pass'); check(vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'having answered on everything, a council member is back at the answers')
+MOCK.click('Answer on the loot'); check(not vis(row(1)) and MOCK.findLike('FontString', 'You have answered on every item') ~= nil, 'and finds the loot list empty')
+MOCK.click('Council view')
+MOCK.click('Settings'); from('Lead', 'ADD', 'adv', '13967'); check(vis(ProblemLootcouncilSettings) and #NS.session.items == 6, 'more loot does not pull an open window off its tab')
 from('Lead', 'END', 'adv'); check(vis(ProblemLootcouncilSettings), 'and the end of the session leaves that tab open')
 from('Lead', 'START', 'adv2', '12587'); check(vis(ProblemLootcouncilLoot), 'a new session does take the window')
 from('Lead', 'END', 'adv2'); check(not vis(ProblemLootcouncilFrame), 'and closes it when it ends')
-NS.firstView = 'council'
 
 -- in a raid, leading
 MOCK.roster[1][2], MOCK.roster[2][2] = 0, 2
@@ -653,5 +656,41 @@ asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true
 check(asked and NS.versions.Bob == nil, 'opening the settings tab in a group asks anew')
 MOCK.roster = nil; NS.versionAsked, NS.versions = nil, {}
 MOCK.click('History'); MOCK.sent = {}; MOCK.click('Settings'); check(#MOCK.sent == 0 and not vis(MOCK.find('Button', 'Check who has the addon')), 'alone there is no one to ask')
+
+-- items the class cannot use are passed on without asking
+MOCK.kind = { [90001] = { 4, 4 }, [90002] = { 4, 2 }, [90003] = { 2, 1 }, [90004] = { 2, 10 }, [90005] = { 4, 6 }, [90006] = { 4, 8 }, [90007] = { 4, 1 }, [90008] = { 2, 6 }, [90009] = { 2, 0 }, [90010] = { 2, 14 }, [12640] = { 4, 4 } }
+local function cannot(class, id) MOCK.class = class; return NS.cannotUse(id) end
+check(cannot('DRUID', 90001) and cannot('DRUID', 90003) and cannot('DRUID', 90005) and not cannot('DRUID', 90002) and not cannot('DRUID', 90004) and not cannot('DRUID', 90006) and not cannot('DRUID', 90007), 'a druid cannot use plate, an axe or a shield, and can use leather, a staff, an idol and cloth')
+check(not cannot('DRUID', 90008) and not cannot('ROGUE', 90009) and not cannot('MAGE', 90010), 'what Forever may have opened to a class, and kinds that are not judged, are left alone')
+check(not cannot('WARRIOR', 90001) and not cannot('WARRIOR', 90003) and cannot('WARRIOR', 90006) and cannot('MAGE', 90002) and cannot('PRIEST', 90003) and cannot('HUNTER', 90001), 'each class by its own armor and weapons')
+check(cannot('MAGE', 12640) and not cannot('WARRIOR', 12640), 'Lionheart Helm is plate')
+MOCK.class = 'DRUID'
+local listed; for id in pairs(NS.BIS['druid/balance']) do listed = id; break end
+MOCK.kind[listed] = { 4, 4 }; check(not NS.cannotUse(listed), 'an item a Wowhead guide of the class lists is never passed on')
+MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'DRUID' } }
+MOCK.sent = {}
+from('Lead', 'START', 'ap', '90001,90002,90003')
+s = NS.session
+check(s.items[1].answers.Tester and s.items[1].answers.Tester.resp == 4 and s.items[1].answers.Tester.note == 'auto: cannot use' and s.items[3].answers.Tester.resp == 4 and s.items[2].answers.Tester == nil, 'a druid passes on the plate and the axe by itself, and is asked about the leather')
+local passes = 0; for _, m in ipairs(MOCK.sent) do if m:find('^RESP%^ap%^%d%^4%^') then passes = passes + 1 end end
+check(passes == 2 and vis(ProblemLootcouncilLootRow1) and not vis(ProblemLootcouncilLootRow2) and ProblemLootcouncilLootRow1.state.text == 'Item 2 of 3', 'the passes go to the group, and the list holds what is left')
+from('Lead', 'ADD', 'ap', '90005,90004'); check(s.items[4].answers.Tester.resp == 4 and s.items[5].answers.Tester == nil, 'more loot is judged the same way')
+from('Lead', 'END', 'ap')
+-- the answer buttons of the session are known a moment after its items: the pass waits for them
+local timers = {}
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+from('Lead', 'START', 'ap3', '90001'); from('Lead', 'NAMES', 'ap3', '6', '', '', '', '', '', '')
+check(NS.session.items[1].answers.Tester == nil and #timers == 1, 'the pass waits a moment')
+timers[1](); check(NS.session.items[1].answers.Tester.resp == 6, 'and is then the last button of the session')
+from('Lead', 'END', 'ap3'); timers[1](); check(NS.session == nil, 'a pass that comes after the session does nothing')
+timers = {}
+from('Lead', 'START', 'ap2', '90001,90003'); check(vis(ProblemLootcouncilFrame), 'the window opens with the loot')
+timers[1](); check(NS.session.items[2].answers.Tester.resp == 4 and not vis(ProblemLootcouncilFrame), 'and with nothing left to answer the window of a raider closes')
+from('Lead', 'END', 'ap2')
+C_Timer = nil
+MOCK.click('Settings'); ProblemLootcouncilSettingsAutoPass:SetChecked(false); ProblemLootcouncilSettingsAutoPass.scripts.OnClick(ProblemLootcouncilSettingsAutoPass)
+from('Lead', 'START', 'ap4', '90001'); check(ProblemLootcouncilDB.autoPass == false and NS.session.items[1].answers.Tester == nil, 'switched off in the settings, nothing is passed on')
+from('Lead', 'END', 'ap4')
+ProblemLootcouncilDB.autoPass = nil; MOCK.kind, MOCK.roster, MOCK.class = nil, nil, 'WARRIOR'
 
 return 'Problem Lootcouncil: ' .. n .. ' checks passed'
