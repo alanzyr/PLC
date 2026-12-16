@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.3.0'              -- the same as in the toc file
+V.VERSION = '0.3.1'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -58,13 +58,53 @@ local getItemInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInst
 
 function V.print(text) DEFAULT_CHAT_FRAME:AddMessage('|cff33ff99Problem Lootcouncil|r: ' .. text) end
 
+-- Names. Every player is known by one name, whatever form the game gives it in.
+-- WoW: Forever has region-wide unique names: a character is "First Last", with no realm. There UnitName(unit) gives the
+-- first name and, as its second value, the surname; the raid roster gives "First Last"; and the sender of an addon
+-- message comes as "First-Last", often with the server's label after it: "First-Last-Server". All of them become
+-- "First Last" (or "First" for a character without a surname).
+-- On a client without such names a player is the name without the realm, as before.
+local function secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
+local regional
+function V.regional()
+  if regional == nil then
+    regional = false
+    if RegionalUniqueNamesEnabled then
+      local ok, on = pcall(RegionalUniqueNamesEnabled)
+      regional = ok and on == true
+    end
+  end
+  return regional
+end
+function V.forgetNames() regional = nil end                           -- ask the game again (the checks do)
 local function short(name)
-  if not name then return nil end
+  if type(name) ~= 'string' or secret(name) or name == '' then return nil end
+  if V.regional() then
+    local words = {}
+    for w in name:gmatch('[^%s%-]+') do words[#words + 1] = w end
+    if #words == 0 then return nil end
+    -- a last part that is the label of my server is no surname
+    local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName()) or ''
+    local label = type(realm) == 'string' and realm:gsub('[%s%-]', ''):lower() or ''
+    if #words > 1 and label ~= '' and words[#words]:lower() == label then words[#words] = nil end
+    if #words == 1 then return words[1] end
+    return words[1] .. ' ' .. words[2]
+  end
   if Ambiguate then name = Ambiguate(name, 'none') end
   return (name:gsub('%-.*$', ''))
 end
 V.short = short
-function V.me() return short(UnitName('player')) end
+-- the name of a unit: with regional names the second value of UnitName is the surname (elsewhere it is the realm)
+local function unitName(unit)
+  local name, second = UnitName(unit)
+  if type(name) ~= 'string' or secret(name) then return nil end
+  if V.regional() and type(second) == 'string' and not secret(second) and second ~= '' and not name:find(' ', 1, true) then
+    name = name .. ' ' .. second
+  end
+  return short(name)
+end
+V.unitName = unitName
+function V.me() return unitName('player') end
 -- Is this name the player, in whatever form the game gives it: plain, with a realm, or as a unit of the group.
 function V.isMe(name)
   if not name then return false end
@@ -166,7 +206,7 @@ end
 local function leads(unit) return UnitIsGroupLeader and UnitIsGroupLeader(unit) and true or false end
 local function isUnit(unit, name)
   if name == V.me() and UnitIsUnit and UnitIsUnit(unit, 'player') then return true end
-  return short(UnitName(unit)) == name
+  return unitName(unit) == name
 end
 -- the master looter as the loot method names them: 'player', 'partyN', 'raidN', or nothing
 local function masterLooter()
@@ -213,9 +253,9 @@ function V.groupMembers()
       add(n, class)
     end
   elseif V.channel() then
-    add(UnitName('player'), V.myClass())
+    add(V.me(), V.myClass())
     for i = 1, 4 do
-      local n = UnitName('party' .. i)
+      local n = unitName('party' .. i)
       if n then local _, class = UnitClass('party' .. i); add(n, class) end
     end
   end
@@ -241,12 +281,49 @@ function V.bestInSlot(key, id)
   return ids, this
 end
 
+-- Sending. Messages wait in a queue and go out in order. The game says for each one how it went: sent, throttled
+-- (too many at once: wait a second and try again), or refused because addon messages are blocked, as they are during
+-- a boss fight (wait, and try again when the fight is over). Nothing is dropped: an answer given in the middle of a
+-- fight reaches the group after it.
+local queue, waiting = {}, false
+V.comm = { sent = 0, throttled = 0, held = 0, blocked = false, last = nil }
+local pump
+local function later(seconds)
+  if waiting then return end
+  if not (C_Timer and C_Timer.After) then return end                 -- then the events below try again
+  waiting = true
+  C_Timer.After(seconds, function() waiting = false; pump() end)
+end
+pump = function()
+  while #queue > 0 do
+    local channel = V.channel()
+    if not channel then queue = {}; return end                       -- no group any more: nobody to tell
+    local ok, result = pcall(C_ChatInfo.SendAddonMessage, V.PREFIX, queue[1], channel)
+    V.comm.last = ok and tostring(result) or ('error: ' .. tostring(result))
+    if not ok then
+      table.remove(queue, 1)                                         -- a message the game cannot take at all
+    elseif result == 3 or result == 8 then                           -- AddonMessageThrottle, ChannelThrottle
+      V.comm.throttled = V.comm.throttled + 1
+      return later(1)
+    elseif result == 11 then                                         -- AddOnMessageLockdown: a boss fight
+      if not V.comm.blocked then V.comm.blocked = true; V.comm.held = V.comm.held + 1 end
+      return later(2)
+    else
+      V.comm.blocked = false
+      V.comm.sent = V.comm.sent + 1
+      table.remove(queue, 1)
+    end
+  end
+end
+V.pump = function() pump() end
+function V.queued() return #queue end
+
 function V.send(...)
   local msg = table.concat({ ... }, '^')
   local channel = V.channel()
   if V.session and V.session.test and V.session.alone then channel = nil end        -- a test started alone never leaves this player
   -- the player's own message is handled here and now, not when the game sends it back: not every server does
-  if channel then C_ChatInfo.SendAddonMessage(V.PREFIX, msg, channel) end
+  if channel then queue[#queue + 1] = msg; pump() end
   V.receive(msg, V.me())
 end
 
@@ -866,8 +943,12 @@ function V.councilNames()
 end
 
 local function council(rest)
-  local verb, name = rest:match('^(%S+)%s*(%S*)')
-  if name and name ~= '' then name = name:sub(1, 1):upper() .. name:sub(2):lower() end
+  local verb, name = rest:match('^(%S+)%s*(.-)%s*$')
+  -- "first last" or "first-last" becomes the name as the addon keeps it: "First Last"
+  if name and name ~= '' then
+    name = name:gsub('(%a)([^%s%-]*)', function(a, b) return a:upper() .. b:lower() end)
+    name = short(name) or ''
+  end
   if verb == 'add' and name ~= '' then
     ProblemLootcouncilDB.council[name] = true; V.print(name .. ' is on the council from the next session.')
   elseif verb == 'remove' and name ~= '' then
@@ -919,8 +1000,12 @@ local function command(text)
   elseif verb == 'debug' then
     -- what the addon makes of the player and the session, to send along when something behaves oddly
     local s = V.session
-    V.print('Version ' .. V.VERSION .. '. You: "' .. tostring(V.me()) .. '", the game says "' .. tostring((UnitName('player'))) .. '". Group: ' .. tostring(V.channel() or 'none')
-      .. '. You lead: ' .. tostring(V.isLeader(V.me())) .. '.')
+    local first, second = UnitName('player')
+    V.print('Version ' .. V.VERSION .. '. You: "' .. tostring(V.me()) .. '", the game says "' .. tostring(first) .. '" and "' .. tostring(second) .. '". Two-part names: ' .. tostring(V.regional())
+      .. '. Group: ' .. tostring(V.channel() or 'none') .. '. You lead: ' .. tostring(V.isLeader(V.me())) .. '.')
+    V.print('Messages: ' .. V.comm.sent .. ' sent, ' .. V.queued() .. ' waiting, throttled ' .. V.comm.throttled .. ' times, held back ' .. V.comm.held
+      .. ' times' .. (V.comm.blocked and ' (the game blocks addon messages right now)' or '') .. '. The game\'s last answer: ' .. tostring(V.comm.last) .. '.'
+      .. (V.lastSender and (' Last message from "' .. V.lastSender .. '".') or ''))
     if s then
       local names = {}
       for name in pairs(s.council) do names[#names + 1] = name end
@@ -942,6 +1027,7 @@ frame:RegisterEvent('CHAT_MSG_ADDON')
 frame:RegisterEvent('GET_ITEM_INFO_RECEIVED')
 frame:RegisterEvent('LOOT_OPENED')
 frame:RegisterEvent('GROUP_ROSTER_UPDATE')
+for _, e in ipairs({ 'ENCOUNTER_END', 'PLAYER_REGEN_ENABLED', 'ADDON_RESTRICTION_STATE_CHANGED' }) do pcall(frame.RegisterEvent, frame, e) end
 frame:SetScript('OnEvent', function(_, event, a, b, _, d)
   if event == 'ADDON_LOADED' and a == ADDON then
     ProblemLootcouncilDB = ProblemLootcouncilDB or {}
@@ -957,7 +1043,12 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     SLASH_PROBLEMLOOTCOUNCIL1, SLASH_PROBLEMLOOTCOUNCIL2 = '/plc', '/problemlootcouncil'
     SlashCmdList.PROBLEMLOOTCOUNCIL = command
   elseif event == 'CHAT_MSG_ADDON' and a == V.PREFIX then
+    -- the Forever client can hide a message or its sender from addons in combat: such a message cannot be read
+    if secret(b) or secret(d) or type(b) ~= 'string' or type(d) ~= 'string' then return end
+    V.lastSender = d
     if not V.isMe(d) then V.receive(b, d) end
+  elseif event == 'ENCOUNTER_END' or event == 'PLAYER_REGEN_ENABLED' or event == 'ADDON_RESTRICTION_STATE_CHANGED' then
+    V.pump()                                                         -- what waited for the fight to end goes out now
   elseif event == 'GROUP_ROSTER_UPDATE' then
     if V.channel() then V.endTest() end
     changed()

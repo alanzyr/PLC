@@ -638,7 +638,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.0', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.1', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -646,7 +646,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.3.0' and memberLabel('Tester'):find('0%.3%.0'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.3.1' and memberLabel('Tester'):find('0%.3%.1'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.1^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.1') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -707,7 +707,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.3%.0%. You: "Tester"') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.3%.1%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -817,5 +817,76 @@ check(NS.session == nil and chatHas('Name the items'), 'and with nothing put asi
 NS.stage({ 278555 }); MOCK.click('Clear')
 check(#NS.pending == 0, 'Clear empties the list')
 C_Container = wasContainer; GetCursorInfo, ClearCursor = nil, nil
+
+-- the send queue: a message the game refuses waits and goes out later, in order
+if NS.session then slash('end') end
+MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'MAGE' } }; MOCK.noEcho = true
+local realSend, timers = C_ChatInfo.SendAddonMessage, {}
+local result, got = 0, {}
+C_ChatInfo.SendAddonMessage = function(_, msg) if result == 0 then got[#got + 1] = msg end; return result end
+C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+slash('start item:12640')
+check(#got >= 1 and got[1]:find('^START') and NS.queued() == 0, 'with nothing in the way a message goes out at once')
+got, result = {}, 11
+NS.respond(1, 1)
+check(#got == 0 and NS.queued() == 1 and NS.comm.blocked, 'a boss fight: the game refuses the answer, and it waits')
+check(NS.session.items[1].answers.Tester ~= nil, 'the player sees their own answer meanwhile')
+NS.vote(1, 'Tester')
+check(#got == 0 and NS.queued() == 2, 'a vote waits behind it')
+result = 0; MOCK.fire('ENCOUNTER_END')
+check(#got == 2 and got[1]:find('^RESP') and got[2]:find('^VOTE') and NS.queued() == 0 and not NS.comm.blocked, 'the fight ends: both go out, in order')
+for _, fn in ipairs(timers) do fn() end                              -- the timers set during the fight run out, with nothing left to send
+check(#got == 2, 'a timer that runs late sends nothing twice')
+got, result, timers = {}, 3, {}
+NS.vote(1, 'Tester')
+check(#got == 0 and NS.queued() == 1 and #timers == 1 and NS.comm.throttled >= 1, 'throttled: it waits, and a timer is set')
+NS.vote(1, 'Tester')
+check(#timers == 1, 'one timer, however many wait')
+result = 0; timers[1]()
+check(#got == 2 and NS.queued() == 0, 'the timer runs: everything goes out')
+got, result = {}, 11
+NS.vote(1, 'Tester'); MOCK.roster = nil; NS.pump()
+check(NS.queued() == 0 and #got == 0, 'out of the group: what waited is dropped, there is nobody to tell')
+result = 0; C_ChatInfo.SendAddonMessage = realSend; C_Timer = nil
+if NS.session then slash('end') end
+
+-- names in two parts ("First Last"), as on WoW: Forever
+local wasUnitName = UnitName
+RegionalUniqueNamesEnabled = function() return true end
+GetNormalizedRealmName = function() return 'SpineShatter' end
+NS.forgetNames()
+UnitName = function(unit)
+  if unit == 'player' or not unit then return 'Tester', 'Stone' end
+  local i = unit:match('^raid(%d+)$')
+  local m = i and MOCK.roster and MOCK.roster[tonumber(i)]
+  if m then return m[1]:match('^(%S+)%s*(.*)$') end
+end
+check(NS.regional() and NS.me() == 'Tester Stone', 'the player is first name and surname')
+check(NS.short('Bob-Hill-SpineShatter') == 'Bob Hill' and NS.short('Bob-Hill') == 'Bob Hill' and NS.short('Bob Hill') == 'Bob Hill', 'a sender, a link and the roster give the same name')
+check(NS.short('Bob-SpineShatter') == 'Bob' and NS.short('Bob') == 'Bob', 'a character without a surname keeps one name; the server label is no surname')
+check(NS.isMe('Tester-Stone-SpineShatter') and NS.isMe('Tester Stone') and not NS.isMe('Tester-Hill-SpineShatter'), 'my own messages are mine; another Tester is not me')
+MOCK.roster = { { 'Tester Stone', 2, 'WARRIOR' }, { 'Bob Hill', 0, 'MAGE' }, { 'Bob Marsh', 1, 'ROGUE' } }
+check(NS.isLeader('Tester Stone') and not NS.isLeader('Bob Hill') and not NS.isLeader('Bob Marsh'), 'the raid leader leads, by the full name')
+local members = NS.groupMembers()
+check(#members == 3 and members[1].name == 'Tester Stone' and members[2].name == 'Bob Hill' and members[3].name == 'Bob Marsh', 'the group is listed by full names, the player first')
+MOCK.sent = {}
+slash('council add bob marsh')
+check(ProblemLootcouncilDB.council['Bob Marsh'] == true, '/plc council add takes a name in two parts')
+slash('start item:12640')
+s = NS.session
+check(s and s.leader == 'Tester Stone' and NS.isCouncil('Tester Stone') and NS.isCouncil('Bob Marsh') and not NS.isCouncil('Bob Hill'), 'the one who opens the session leads it and is on its council')
+check(vis(ProblemLootcouncilFrame), 'and their window stays open')
+from('Bob-Hill-SpineShatter', 'RESP', s.id, '1', '1', 'mage/fire', 'MAGE', '', '')
+from('Bob-Marsh-SpineShatter', 'RESP', s.id, '1', '2', 'rogue/combat', 'ROGUE', '', '')
+check(s.items[1].answers['Bob Hill'] and s.items[1].answers['Bob Hill'].resp == 1 and s.items[1].answers['Bob Marsh'] and s.items[1].answers['Bob Marsh'].resp == 2, 'two players with the same first name are two players')
+from('Bob-Marsh-SpineShatter', 'VOTE', s.id, '1', 'Bob Hill', '1')
+check(s.items[1].votes['Bob Marsh'] == 'Bob Hill', 'a council member votes under their full name')
+from('Bob-Hill-SpineShatter', 'VOTE', s.id, '1', 'Bob Hill', '1')
+check(s.items[1].votes['Bob Hill'] == nil, 'and a raider still cannot')
+slash('end')
+ProblemLootcouncilDB.council['Bob Marsh'] = nil
+UnitName = wasUnitName; RegionalUniqueNamesEnabled, GetNormalizedRealmName = nil, nil; NS.forgetNames()
+MOCK.roster = nil; MOCK.noEcho = nil
+check(NS.me() == 'Tester' and NS.short('Bob-Realm') == 'Bob', 'without such names a player is the name without the realm, as before')
 
 return'Problem Lootcouncil: ' .. n .. ' checks passed'
