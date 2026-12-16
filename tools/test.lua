@@ -63,7 +63,7 @@ slash('minimap'); check(mini:IsShown(), 'back on for the rest')
 local lines = {}
 local tip = { AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. '=' .. b end, AddLine = function(_, a) lines[#lines + 1] = a end }
 NS.tooltipLines(tip, 12640)
-check(#lines == 4 and lines[1]:find('Wowhead Arms=.*BiS') and lines[4]:find('Best in slot for'), 'the tooltip names the ranks, got ' .. table.concat(lines, ' / '))
+check(#lines == 5 and lines[1]:find('Wowhead Arms=.*BiS') and lines[4]:find('Best in slot for') and lines[5] == 'Wowhead lists read ' .. NS.BIS_DATE, 'the tooltip names the ranks and the day the lists were read, got ' .. table.concat(lines, ' / '))
 lines = {}; NS.tooltipLines(tip, 1); check(#lines == 0, 'nothing on an item no guide lists')
 
 -- alone: the whole round
@@ -475,7 +475,7 @@ ProblemLootcouncilDB.tooltip = true
 lines = {}; NS.tooltipLines(tip, 3)
 check(#lines == 1 and lines[1]:find('^Awarded to: Bob %(%d%d%d%d%-%d%d%-%d%d%)$'), 'the tooltip of an item names who was awarded it: ' .. tostring(lines[1]))
 lines = {}; NS.tooltipLines(tip, 12640)
-check(#lines == 5 and lines[5]:find('^Awarded to: Raider30 %(.-%), Raider29 %(.-%), Raider28 %(.-%), Raider27 %(.-%), Raider26 %(.-%) and 26 more$'), 'the latest five and how many more: ' .. tostring(lines[5]))
+check(#lines == 6 and lines[6]:find('^Awarded to: Raider30 %(.-%), Raider29 %(.-%), Raider28 %(.-%), Raider27 %(.-%), Raider26 %(.-%) and 26 more$'), 'the latest five and how many more: ' .. tostring(lines[6]))
 lines = {}; NS.tooltipLines(tip, 999); check(#lines == 0, 'nothing on an item nobody got and no guide lists')
 ProblemLootcouncilDB.tooltip = false; lines = {}; NS.tooltipLines(tip, 3); check(#lines == 0, 'and nothing with the tooltip lines turned off')
 
@@ -638,7 +638,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.1', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.2', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -646,11 +646,11 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.3.1' and memberLabel('Tester'):find('0%.3%.1'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.3.2' and memberLabel('Tester'):find('0%.3%.2'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
-from('Bob', 'VER', '0.3.1^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
-check(memberLabel('Bob'):find('0%.3%.1') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
-MOCK.sent = {}; MOCK.click('Check who has the addon'); check(#MOCK.sent == 0 and NS.versions.Bob == '0.3.1', 'asking again at once does nothing')
+from('Bob', 'VER', '0.3.2^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
+check(memberLabel('Bob'):find('0%.3%.2') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
+MOCK.sent = {}; MOCK.click('Check who has the addon'); check(#MOCK.sent == 0 and NS.versions.Bob == '0.3.2', 'asking again at once does nothing')
 NS.versionAsked = 0; MOCK.sent = {}; MOCK.click('History'); MOCK.click('Settings')
 asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
 check(asked and NS.versions.Bob == nil, 'opening the settings tab in a group asks anew')
@@ -707,7 +707,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.3%.1%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.3%.2%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -780,6 +780,22 @@ MOCK.click('Add the raid loot in my bags')
 check(#NS.pending == 6 and NS.pending[5] == 17064 and NS.pending[6] == 278666, 'the raid loot in the bags is put aside, less the one that was on the list')
 MOCK.chat = {}; MOCK.click('Add the raid loot in my bags')
 check(#NS.pending == 6 and chatHas('on the list already'), 'asking again adds nothing twice')
+-- only what can still be traded: the tooltip of a bag slot says for how long
+local aside = { unpack(NS.pending) }
+MOCK.click('Clear')
+local lineOf = { ['0:1'] = 'You may trade this item with players that were also eligible to loot this item for the next 3 hours.', ['1:5'] = 'You may trade this item with players that were also eligible to loot this item for the next 25 min.' }
+C_TooltipInfo = { GetBagItem = function(bag, slot) return { lines = { { leftText = 'An item' }, { leftText = 'Binds when picked up' }, { leftText = lineOf[bag .. ':' .. slot] } } } end }
+check(NS.tradeTime(0, 1) == '3 hours' and NS.tradeTime(1, 5) == '25 min' and NS.tradeTime(0, 3) == false, 'the time left is read from the tooltip; an item without the line has none')
+inBags = NS.raidItemsInBags()
+check(#inBags == 2 and inBags[1] == 278666 and inBags[2] == 278666, 'the Onyxia item the player owns is left out: only what can still be traded, got ' .. #inBags)
+MOCK.click('Add the raid loot in my bags')
+check(#NS.pending == 2 and ProblemLootcouncilStageRow1.name:GetText():find('trade: '), 'that goes on the list, with the time left')
+lineOf = {}; MOCK.click('Clear'); MOCK.chat = {}; MOCK.click('Add the raid loot in my bags')
+check(#NS.pending == 0 and chatHas('can still be traded'), 'nothing tradeable in the bags: nothing is added, and the chat says so')
+C_TooltipInfo = { GetBagItem = function() error('no tooltips') end }
+check(NS.tradeTime(0, 1) == nil and #NS.raidItemsInBags() == 3, 'a tooltip that cannot be read: every raid item is taken, as before')
+C_TooltipInfo = nil
+MOCK.click('Clear'); NS.stage(aside)
 MOCK.click('Start session'); s = NS.session
 check(s ~= nil and not s.test and s.leader == 'Tester' and #s.items == 6 and #NS.pending == 0, 'Start session opens one session with all of it')
 check(s.items[1].id == 278666 and s.items[6].id == 278666, 'in the order of the list')

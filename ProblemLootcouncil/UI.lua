@@ -524,7 +524,8 @@ local function refreshStage()
       local _, link, icon = V.item(id)
       r.idx, r.icon.id = idx, id
       r.icon.tex:SetTexture(icon or QUESTION)
-      r.name:SetText(link)
+      -- with the time it can still be traded, as read when the bags were added
+      r.name:SetText(link .. (V.tradeLeft[id] and ('  |cff999999trade: ' .. V.tradeLeft[id] .. '|r') or ''))
       r:Show()
     else
       r:Hide()
@@ -728,7 +729,7 @@ local function buildSettings()
   settings.spec:SetPoint('TOPLEFT', 12, -196)
   local specHint = label(o, nil, 396)
   specHint:SetPoint('TOPLEFT', 14, -222)
-  specHint:SetText('The Wowhead guide the ranks of this character are read from. Click to change.')
+  specHint:SetText('The Wowhead guide the ranks of this character are read from. Click to change. Lists read ' .. V.BIS_DATE .. '.')
 
   -- the answer buttons: how many, and what they are called
   local answers = label(o, 'GameFontNormal')

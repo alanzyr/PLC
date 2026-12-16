@@ -22,7 +22,7 @@ Without a session, the Session tab of the leader or master looter has a list, **
 - Drag it from your bags and drop it on the window.
 - Alt-click it in your bags or in the loot window, while the Session tab is open.
 - Click in the field, shift-click the items (or type their item ids) and press Enter.
-- **Add the raid loot in my bags** (or `/plc bags`) takes every item in your bags that drops in a raid. It cannot tell loot to hand out from raid gear of your own, so take off what does not belong.
+- **Add the raid loot in my bags** (or `/plc bags`) takes every item in your bags that drops in a raid and can still be traded: the game lets raid loot be traded for a few hours to the players who were there, and says so in the item's tooltip. Raid gear of your own has no such line and is left out. The list shows the time left on each item, as it was when you added it.
 
 With a session of yours open there is no list: a dropped or alt-clicked item, and `/plc bags`, go straight into the session.
 

@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.3.1'              -- the same as in the toc file
+V.VERSION = '0.3.2'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -601,7 +601,57 @@ function V.startStaged()
   if s and not s.test and s.leader == V.me() then V.pending = {}; changed() end
 end
 
--- The items in the bags of the player that drop in a raid, one for every bag slot that holds one.
+-- Raid loot can be traded for a few hours to the players who were there, as long as it was never worn. The game says
+-- so in the tooltip of the item: "You may trade this item with players that were also eligible to loot this item for
+-- the next 3 hours". That line is how tonight's loot is told from the raid items the player owns.
+-- The time left as the tooltip words it ("3 hours"); false for an item without the line; nil when the tooltip of a
+-- bag slot cannot be read at all.
+local tradePattern
+local function tradeLine(text)
+  if type(text) ~= 'string' or secret(text) then return nil end
+  if not tradePattern then
+    local words = type(BIND_TRADE_TIME_REMAINING) == 'string' and BIND_TRADE_TIME_REMAINING
+      or 'You may trade this item with players that were also eligible to loot this item for the next %s.'
+    tradePattern = '^' .. words:gsub('[%^%$%(%)%.%[%]%*%+%-%?]', '%%%0'):gsub('%%s', '(.+)') .. '$'
+  end
+  return text:match(tradePattern)
+end
+local scanTip
+function V.tradeTime(bag, slot)
+  if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+    local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+    if ok and type(data) == 'table' and type(data.lines) == 'table' then
+      for _, line in ipairs(data.lines) do
+        local left = tradeLine(line.leftText)
+        if left then return left end
+      end
+      return false
+    end
+  end
+  -- the older way: a tooltip that is never shown, filled with the item and read line by line
+  if not scanTip then
+    local ok, tip = pcall(CreateFrame, 'GameTooltip', 'ProblemLootcouncilScanTip', nil, 'GameTooltipTemplate')
+    scanTip = ok and tip or false
+  end
+  if scanTip and scanTip.SetBagItem and scanTip.NumLines then
+    local ok = pcall(function() scanTip:SetOwner(UIParent, 'ANCHOR_NONE'); scanTip:ClearLines(); scanTip:SetBagItem(bag, slot) end)
+    local count = ok and scanTip:NumLines()
+    if type(count) == 'number' and count > 0 then
+      for i = 1, count do
+        local fs = _G['ProblemLootcouncilScanTipTextLeft' .. i]
+        local left = fs and tradeLine(fs:GetText())
+        if left then return left end
+      end
+      return false
+    end
+  end
+  return nil
+end
+
+-- The items in the bags of the player that drop in a raid and can still be traded, one for every bag slot that holds
+-- one. An item whose tooltip cannot be read is taken too: better one too many on the list than loot left out.
+-- V.tradeLeft[id] is the time left as the game worded it when the bags were last read.
+V.tradeLeft = {}
 local raidItem
 function V.raidItemsInBags()
   if not raidItem then
@@ -620,7 +670,13 @@ function V.raidItemsInBags()
         local link = linkAt(bag, slot)
         id = link and tonumber(link:match('item:(%d+)'))
       end
-      if id and raidItem[id] then list[#list + 1] = id end
+      if id and raidItem[id] then
+        local left = V.tradeTime(bag, slot)
+        if left ~= false then
+          list[#list + 1] = id
+          V.tradeLeft[id] = left or nil
+        end
+      end
     end
   end
   return list
@@ -641,7 +697,7 @@ function V.stageBags()
     if (have[id] or 0) > 0 then have[id] = have[id] - 1 else list[#list + 1] = id end
   end
   if #list == 0 then
-    V.print(#found == 0 and 'There is no raid loot in your bags.' or 'The raid loot in your bags is on the list already.')
+    V.print(#found == 0 and 'There is no raid loot in your bags that can still be traded.' or 'The raid loot in your bags is on the list already.')
     return 0
   end
   return V.stage(list)
@@ -852,13 +908,15 @@ end
 local function tooltipLines(tip, id)
   id = tonumber(id)
   if not id or not ProblemLootcouncilDB or ProblemLootcouncilDB.tooltip == false then return end
-  local class = V.myClass()
+  local class, listed = V.myClass(), false
   for _, g in ipairs(V.guidesFor(class)) do
     local tier, label = V.rank(g.key, id)
-    if tier then tip:AddDoubleLine('Wowhead ' .. g.name, '|c' .. V.TIER_COLOR[tier] .. label .. '|r') end
+    if tier then tip:AddDoubleLine('Wowhead ' .. g.name, '|c' .. V.TIER_COLOR[tier] .. label .. '|r'); listed = true end
   end
   local others = V.bisFor(id, class)
-  if others ~= '' then tip:AddLine('Best in slot for: ' .. others, 1, 0.82, 0, true) end
+  if others ~= '' then tip:AddLine('Best in slot for: ' .. others, 1, 0.82, 0, true); listed = true end
+  -- the lists are as old as the day they were read: items changed since then may rank differently by now
+  if listed then tip:AddLine('Wowhead lists read ' .. V.BIS_DATE, 0.5, 0.5, 0.5) end
   -- who was awarded this item before, the latest first, from this player's history
   local got, more = {}, 0
   for i = #ProblemLootcouncilDB.history, 1, -1 do
