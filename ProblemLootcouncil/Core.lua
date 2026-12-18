@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.3.2'              -- the same as in the toc file
+V.VERSION = '0.3.3'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6

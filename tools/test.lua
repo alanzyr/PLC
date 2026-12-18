@@ -21,11 +21,11 @@ for _, g in ipairs(NS.GUIDES) do
 end
 local nClasses = 0; for _ in pairs(classes) do nClasses = nClasses + 1 end
 check(count == 28 and nClasses == 9, '28 guides over nine classes')
-local tier, label = NS.rank('warrior/arms', 12640)
-check(tier == 1 and label == 'BiS', 'Lionheart Helm is best in slot for Arms')
+local tier, label = NS.rank('warrior/arms', 278488)
+check(tier == 1 and label == 'BiS', 'the best head of Wowhead is best in slot for Arms')
 check(NS.rank('warrior/arms', 1) == nil, 'an item no guide lists has no rank')
 check(#NS.guidesFor('DRUID') == 4, 'a druid has four guides')
-check(NS.bisFor(12640, 'WARRIOR'):find('Retribution Paladin'), 'best in slot for other classes is named')
+check(NS.bisFor(278488, 'WARRIOR'):find('Combat Rogue'), 'best in slot for other classes is named')
 
 -- loading
 MOCK.fire('ADDON_LOADED', 'SomethingElse')
@@ -62,13 +62,13 @@ slash('minimap'); check(mini:IsShown(), 'back on for the rest')
 -- the tooltip
 local lines = {}
 local tip = { AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. '=' .. b end, AddLine = function(_, a) lines[#lines + 1] = a end }
-NS.tooltipLines(tip, 12640)
+NS.tooltipLines(tip, 278488)
 check(#lines == 5 and lines[1]:find('Wowhead Arms=.*BiS') and lines[4]:find('Best in slot for') and lines[5] == 'Wowhead lists read ' .. NS.BIS_DATE, 'the tooltip names the ranks and the day the lists were read, got ' .. table.concat(lines, ' / '))
 lines = {}; NS.tooltipLines(tip, 1); check(#lines == 0, 'nothing on an item no guide lists')
 
 -- alone: the whole round
 slash('start'); check(NS.session == nil and chatHas('Name the items'), 'a start without items says how')
-slash('start item:12640 item:19325 item:13965')
+slash('start item:278488 item:19325 item:13965')
 local s = NS.session
 check(s and #s.items == 3 and s.leader == 'Tester', 'alone, anyone opens a session')
 check(vis(ProblemLootcouncilLoot) and vis(ProblemLootcouncilBoard), 'the leader sees both windows')
@@ -98,14 +98,14 @@ check(#MOCK.sent == 0, 'nothing is sent when alone')
 
 -- in a raid, not leading
 MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0, 'WARRIOR' }, { 'Dan', 1, 'MAGE' } }
-slash('start 12640'); check(NS.session == nil and chatHas('Only the group leader'), 'only the leader opens a session')
+slash('start 278488'); check(NS.session == nil and chatHas('Only the group leader'), 'only the leader opens a session')
 slash('test'); check(NS.session == nil, 'no test in a group')
-from('Bob', 'START', 's1', '12587,12640'); check(NS.session == nil, 'a session from someone who is not the leader is ignored')
-from('Lead-Mock', 'START', 's1', '12587,12640')
+from('Bob', 'START', 's1', '18404,278488'); check(NS.session == nil, 'a session from someone who is not the leader is ignored')
+from('Lead-Mock', 'START', 's1', '18404,278488')
 s = NS.session
 check(s and s.leader == 'Lead' and #s.items == 2, 'the leader opens one, the realm is cut off the name')
 check(vis(ProblemLootcouncilLoot) and not vis(ProblemLootcouncilBoard), 'a raider sees the loot window only')
-from('Bob', 'RESP', 's1', '1', '1', 'warrior/arms', 'WARRIOR', '12640', '')      -- Eye of Rend, Arms: good
+from('Bob', 'RESP', 's1', '1', '1', 'warrior/arms', 'WARRIOR', '278488', '')      -- Onslaught Girdle, Arms: good
 from('Cara', 'RESP', 's1', '1', '1', 'warrior/fury', 'WARRIOR', '', '')          -- Fury: great
 from('Dan', 'RESP', 's1', '1', '3', 'mage/fire', 'MAGE', '', '')
 from('Dan', 'RESP', 's0', '1', '1', 'mage/fire', 'MAGE', '', ''); from('Dan', 'RESP', 's1', '9', '1', 'mage/fire', 'MAGE', '', ''); from('Dan', 'RESP', 's1', '1', '7', 'mage/fire', 'MAGE', '', '')
@@ -133,7 +133,7 @@ from('Bob', 'END', 's1'); check(NS.session ~= nil, 'only the leader ends the ses
 from('Lead', 'END', 's1'); check(NS.session == nil and not vis(ProblemLootcouncilLoot), 'the leader ends it')
 
 -- a raider answers on the loot list: every item a row with its own answer buttons
-from('Lead', 'START', 'adv', '12587,12640,19325')
+from('Lead', 'START', 'adv', '12587,278488,19325')
 local wide, high = ProblemLootcouncilFrame.width, ProblemLootcouncilFrame.height
 local function row(i) return _G['ProblemLootcouncilLootRow' .. i] end
 local function press(i, text)
@@ -142,7 +142,7 @@ local function press(i, text)
 end
 local items = NS.session.items
 check(wide == 1240 and high == 580 and vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilItem1), 'a raider gets the loot list and not the answers of the raid')
-check(vis(row(1)) and vis(row(3)) and not vis(row(4)) and row(2).name.text == select(2, NS.item(12640)) and row(2).rank.text:find('^Wowhead, '), 'one row for every item, with its rank')
+check(vis(row(1)) and vis(row(3)) and not vis(row(4)) and row(2).name.text == select(2, NS.item(278488)) and row(2).rank.text:find('^Wowhead, '), 'one row for every item, with its rank')
 check(not vis(MOCK.find('Button', 'Council view')) and MOCK.findLike('FontString', '3 items wait for your answer') ~= nil, 'and how many wait for an answer')
 press(2, 'Pass')
 check(items[2].answers.Tester.resp == 4 and items[1].answers.Tester == nil, 'a button answers on the item of its row')
@@ -187,8 +187,8 @@ ProblemLootcouncilBoard.scripts.OnMouseWheel(ProblemLootcouncilBoard, -1); check
 NS.award(30, 'Bob')
 check(s.items[30].winner == 'Bob' and #MOCK.said == 1 and MOCK.said[1]:find('^RAID_WARNING: Problem Lootcouncil: .* goes to Bob'), 'the leader announces the award as a raid warning')
 slash('announce'); NS.award(2, 'Raider1'); check(#MOCK.said == 1, 'not when that is turned off')
-from('Lead', 'START', 'x', '12640'); check(NS.session == s, 'a former leader cannot replace the session')
-MOCK.roster[3][4] = true; from('Bob', 'START', 'ml', '12640'); check(NS.session.leader == 'Bob', 'the master looter can open one')
+from('Lead', 'START', 'x', '278488'); check(NS.session == s, 'a former leader cannot replace the session')
+MOCK.roster[3][4] = true; from('Bob', 'START', 'ml', '278488'); check(NS.session.leader == 'Bob', 'the master looter can open one')
 slash('end'); check(NS.session ~= nil and chatHas('Only the one who opened'), 'and it is theirs to end')
 slash('show'); slash('help')
 
@@ -219,7 +219,7 @@ MOCK.roster = nil; slash('auto epic'); corpse = { guid = 'Creature-5', { 20006, 
 loot(); check(NS.session == nil, 'nothing when alone')
 
 -- the note goes with the answer
-slash('start item:12640 item:19325')
+slash('start item:278488 item:19325')
 s = NS.session
 local box
 for _, f in ipairs(MOCK.frames) do if f.__kind == 'EditBox' and f.parent and f.parent.note == f then box = box or f end end
@@ -229,7 +229,7 @@ MOCK.click('Mainspec')
 check(s.items[1].answers.Tester.note == 'have two pieces of the set already', 'the note is sent with the answer, without the characters a message cannot carry')
 check(NS.candidates(1)[1].note == 'have two pieces of the set already' and MOCK.findLike('FontString', '^have two pieces') ~= nil, 'the council window shows it')
 box:SetText(string.rep('x', 90)); MOCK.click('Offspec'); check(#s.items[1].answers.Tester.note == 60, 'a note is sixty characters at most')
-slash('end'); slash('start item:12640 item:19325')
+slash('end'); slash('start item:278488 item:19325')
 check(box:GetText() == '', 'a new session starts with empty notes')
 slash('end')
 
@@ -286,7 +286,7 @@ local winner = NS.candidates(1)[1].name
 NS.award(1, winner)
 check(NS.session.items[1].winner == winner and chatHas('goes to ' .. winner), 'and awards')
 check(#ProblemLootcouncilDB.history == before and #MOCK.said == 0, 'a test award stays out of the history and out of chat')
-slash('end'); slash('start item:12640'); NS.respond(1, 1); NS.award(1, 'Tester')
+slash('end'); slash('start item:278488'); NS.respond(1, 1); NS.award(1, 'Tester')
 check(#ProblemLootcouncilDB.history == before + 1, 'the session after a test is kept as usual')
 slash('end')
 
@@ -321,8 +321,8 @@ slash('end')
 -- as a member of the group
 MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
 slash('test'); check(NS.session == nil and chatHas('In a group only the leader'), 'only the leader starts a test in a group')
-from('Bob', 'TEST', 't0', '12640'); check(NS.session == nil, 'and a test from anyone else is ignored')
-from('Lead', 'TEST', 't1', '12640,12587')
+from('Bob', 'TEST', 't0', '278488'); check(NS.session == nil, 'and a test from anyone else is ignored')
+from('Lead', 'TEST', 't1', '278488,12587')
 s = NS.session
 check(s and s.test and not s.alone and s.leader == 'Lead' and #s.items == 2 and marked() and chatHas('Lead opened a test session'), 'a test of the leader arrives, marked as one')
 check(NS.isCouncil('Brakka') and NS.isCouncil('Oswin') and NS.isCouncil('Lead') and not NS.isCouncil('Tester'), 'with its made-up council')
@@ -335,7 +335,7 @@ check(s.items[1].votes.Brakka == 'Thunzel' and s.items[1].votes.Oswin == 'Thunze
 MOCK.sent = {}; MOCK.click('Mainspec')
 check(fa.Tester and fa.Tester.resp == 1 and MOCK.sent[1]:find('^RESP%^t1'), 'the player answers in it, to the group')
 from('Lead', 'END', 't1'); check(NS.session == nil, 'the leader ends it')
-from('Lead', 'START', 'live2', '12640'); from('Lead', 'FAKES', 'live2', '1', '1:10,2:23', '1:2')
+from('Lead', 'START', 'live2', '278488'); from('Lead', 'FAKES', 'live2', '1', '1:10,2:23', '1:2')
 check(next(NS.session.items[1].answers) == nil and next(NS.session.items[1].votes) == nil, 'made-up answers are never taken into a live session')
 from('Lead', 'TEST', 't2', '12587'); check(NS.session.id == 'live2' and not NS.session.test, 'and a test never takes the place of a live session')
 from('Lead', 'END', 'live2')
@@ -350,7 +350,7 @@ check(NS.session and NS.session.test and #NS.session.items >= 2 and vis(ProblemL
 made = 0; for _ in pairs(NS.session.items[1].answers) do made = made + 1 end
 check(made > 0, 'with its made-up answers')
 slash('end'); check(NS.session == nil, 'and ends')
-slash('start item:12640'); check(NS.session and not NS.session.test and #NS.session.items == 1, 'and so does a live session')
+slash('start item:278488'); check(NS.session and not NS.session.test and #NS.session.items == 1, 'and so does a live session')
 NS.respond(1, 1); check(NS.session.items[1].answers.Tester.resp == 1, 'with the answer of the player')
 slash('end')
 MOCK.noEcho = nil; MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}
@@ -359,7 +359,7 @@ MOCK.noEcho = nil; MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}
 ProblemLootcouncilDB.announce = true
 MOCK.sent, MOCK.said = {}, {}
 local function mark() for _, f in ipairs(MOCK.frames) do if f.__kind == 'FontString' and f.text:find('Test session') and vis(f) then return true end end; return false end
-slash('start item:12640'); check(not mark(), 'a session of your own is not marked as a test')
+slash('start item:278488'); check(not mark(), 'a session of your own is not marked as a test')
 slash('end'); slash('test'); check(NS.session.test == true and mark(), 'a test session is marked as one')
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
 MOCK.fire('GROUP_ROSTER_UPDATE')
@@ -377,9 +377,9 @@ s = NS.session
 check(s and not s.test and #s.items == 1 and s.items[1].id == 20009 and next(s.items[1].answers) == nil, 'loot opens a session of its own, without the made-up answers')
 check(#MOCK.sent >= 1 and MOCK.sent[1]:find('^START') and not NS.isCouncil('Brakka') and not mark(), 'which goes to the group, with the real council only')
 slash('end'); MOCK.roster = nil; slash('test'); MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
-MOCK.sent = {}; slash('start item:12640'); check(not NS.session.test and #NS.session.items == 1 and MOCK.sent[1]:find('^START'), 'and so does a session opened by hand')
+MOCK.sent = {}; slash('start item:278488'); check(not NS.session.test and #NS.session.items == 1 and MOCK.sent[1]:find('^START'), 'and so does a session opened by hand')
 slash('end'); MOCK.roster = nil; slash('test'); MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' } }
-from('Lead', 'START', 'live', '12640'); check(NS.session.id == 'live' and not NS.session.test and next(NS.session.items[1].answers) == nil and not NS.isCouncil('Oswin'), 'a session of the leader replaces a test session whole')
+from('Lead', 'START', 'live', '278488'); check(NS.session.id == 'live' and not NS.session.test and next(NS.session.items[1].answers) == nil and not NS.isCouncil('Oswin'), 'a session of the leader replaces a test session whole')
 from('Lead', 'END', 'live')
 MOCK.roster = nil; MOCK.sent, MOCK.said = {}, {}; ProblemLootcouncilDB.announce = false; slash('auto epic')
 
@@ -397,7 +397,7 @@ check(ProblemLootcouncilSettingsAnnounce:GetChecked() == false and ProblemLootco
 ProblemLootcouncilSettingsAnnounce:SetChecked(true); ProblemLootcouncilSettingsAnnounce.scripts.OnClick(ProblemLootcouncilSettingsAnnounce)
 check(ProblemLootcouncilDB.announce == true, 'a tick turns chat announcements on')
 ProblemLootcouncilSettingsTooltip:SetChecked(false); ProblemLootcouncilSettingsTooltip.scripts.OnClick(ProblemLootcouncilSettingsTooltip)
-lines = {}; NS.tooltipLines(tip, 12640); check(ProblemLootcouncilDB.tooltip == false and #lines == 0, 'and the tooltip lines off')
+lines = {}; NS.tooltipLines(tip, 278488); check(ProblemLootcouncilDB.tooltip == false and #lines == 0, 'and the tooltip lines off')
 MOCK.click('Ranks from: Arms'); check(NS.myGuide() == 'warrior/fury' and MOCK.find('Button', 'Ranks from: Fury'), 'the spec is chosen here too')
 check(MOCK.findLike('FontString', '^The session leader, Dan$') ~= nil, 'the council is listed')
 ProblemLootcouncilSettingsName:SetText(' eva '); MOCK.click('Add')
@@ -432,7 +432,7 @@ ProblemLootcouncilDB.history = { { t = 1, item = 1, to = 'Bob', resp = 1 }, { t 
   { t = 4, item = 4, to = 'Cara', resp = 2 }, { t = 5, item = 5, to = 'Zed' } }
 local got = NS.lootCounts()
 check(got.Bob.main == 2 and got.Bob.all == 3 and got.Cara.main == 0 and got.Cara.all == 1 and got.Zed.all == 1 and got.Tester == nil, 'awards are counted per player, Mainspec apart')
-slash('start item:12640')
+slash('start item:278488')
 s = NS.session
 MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', table.concat({ 'RESP', s.id, '1', '1', 'warrior/arms', 'WARRIOR', '', '' }, '^'), 'RAID', 'Bob')
 NS.respond(1, 1)
@@ -454,7 +454,7 @@ local search = ProblemLootcouncilHistorySearch
 search:SetText('bob'); search.scripts.OnTextChanged(search)
 check(MOCK.findLike('FontString', '^3 of 6 awards$') ~= nil, 'typing in the search box narrows the list')
 search:SetText(''); search.scripts.OnTextChanged(search)
-for i = 1, 30 do ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = 100 + i, item = 12640, to = 'Raider' .. i, resp = 2, guide = 'warrior/arms', rank = 'BiS' } end
+for i = 1, 30 do ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = 100 + i, item = 278488, to = 'Raider' .. i, resp = 2, guide = 'warrior/arms', rank = 'BiS' } end
 slash('history'); slash('history')
 check(MOCK.findLike('FontString', '^Showing 1%-18 of 36') ~= nil, 'a long history says how much is shown')
 ProblemLootcouncilHistory.scripts.OnMouseWheel(ProblemLootcouncilHistory, -1); check(MOCK.findLike('FontString', '^Showing 2%-19 of 36') ~= nil, 'the wheel moves it')
@@ -474,7 +474,7 @@ check(escape, 'Escape closes the window')
 ProblemLootcouncilDB.tooltip = true
 lines = {}; NS.tooltipLines(tip, 3)
 check(#lines == 1 and lines[1]:find('^Awarded to: Bob %(%d%d%d%d%-%d%d%-%d%d%)$'), 'the tooltip of an item names who was awarded it: ' .. tostring(lines[1]))
-lines = {}; NS.tooltipLines(tip, 12640)
+lines = {}; NS.tooltipLines(tip, 278488)
 check(#lines == 6 and lines[6]:find('^Awarded to: Raider30 %(.-%), Raider29 %(.-%), Raider28 %(.-%), Raider27 %(.-%), Raider26 %(.-%) and 26 more$'), 'the latest five and how many more: ' .. tostring(lines[6]))
 lines = {}; NS.tooltipLines(tip, 999); check(#lines == 0, 'nothing on an item nobody got and no guide lists')
 ProblemLootcouncilDB.tooltip = false; lines = {}; NS.tooltipLines(tip, 3); check(#lines == 0, 'and nothing with the tooltip lines turned off')
@@ -498,7 +498,7 @@ check(ProblemLootcouncilDB.council.Bob == true and MOCK.findLike('FontString', '
 ProblemLootcouncilSettingsName:SetText('dan'); MOCK.click('Add'); check(tickOf('Dan'):GetChecked() == true, 'a name added by hand is ticked in the list')
 bob:SetChecked(false); bob.scripts.OnClick(bob); check(ProblemLootcouncilDB.council.Bob == nil and ProblemLootcouncilDB.council.Dan == true, 'and a tick taken away takes the member off it')
 MOCK.roster[2][2], MOCK.roster[1][2] = 2, 0
-MOCK.sent = {}; slash('start item:12640')
+MOCK.sent = {}; slash('start item:278488')
 check(NS.isCouncil('Dan') and NS.isCouncil('Zed') and not NS.isCouncil('Bob') and not NS.isCouncil('Cara'), 'the next session has the ticked council')
 tickOf('Cara'):SetChecked(true); tickOf('Cara').scripts.OnClick(tickOf('Cara'))
 check(ProblemLootcouncilDB.council.Cara == true and not NS.isCouncil('Cara'), 'a tick during a session waits for the next one')
@@ -520,17 +520,17 @@ MOCK.click('Settings')
 ProblemLootcouncilAnswerName1:SetText('BiS'); ProblemLootcouncilAnswerName1.scripts.OnTextChanged(ProblemLootcouncilAnswerName1)
 ProblemLootcouncilAnswerName3:SetText('  Off^spec|, a name far too long  '); ProblemLootcouncilAnswerName3.scripts.OnTextChanged(ProblemLootcouncilAnswerName3)
 check(ProblemLootcouncilDB.answers[1] == 'BiS' and ProblemLootcouncilDB.answers[3] == 'Offspec a name f' and NS.answerName(1) == 'BiS' and NS.answerName(2) == 'Minor upgrade', 'a name typed in the settings is kept, cleaned and cut')
-slash('start item:12640')
+slash('start item:278488')
 MOCK.click('BiS')
 check(NS.session.items[1].answers.Tester.resp == 1 and MOCK.findLike('FontString', '^Your answer: BiS$') ~= nil, 'the button carries the name and answers as before')
 slash('end')
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
-MOCK.sent = {}; slash('start item:12640')
+MOCK.sent = {}; slash('start item:278488')
 local sentNames; for _, m in ipairs(MOCK.sent) do if m:find('^NAMES') then sentNames = m end end
 check(sentNames and sentNames:find('%^4%^BiS%^%^Offspec a name f%^$'), 'the names go out with the session')
 slash('end')
 MOCK.roster = { { 'Lead', 2, 'PALADIN' }, { 'Tester', 0, 'WARRIOR' } }
-from('Lead', 'START', 'nm', '12640')
+from('Lead', 'START', 'nm', '278488')
 check(NS.answerName(1) == 'Mainspec', 'in the session of another the names are theirs, not the own ones')
 from('Tester', 'NAMES', 'nm', '4', 'X', '', '', ''); check(NS.answerName(1) == 'Mainspec', 'only the leader names the answers')
 from('Lead', 'NAMES', 'nm', '4', 'Need', '', 'Greed', '')
@@ -542,8 +542,8 @@ ProblemLootcouncilDB.answers = {}; MOCK.roster = nil
 
 -- the council sees what is best in the slot for each candidate
 do
-  local ids, this = NS.bestInSlot('warrior/arms', 12640)
-  check(ids and ids[1] == 12640 and this == true, 'Lionheart Helm is the best head of an arms warrior')
+  local ids, this = NS.bestInSlot('warrior/arms', 278488)
+  check(ids and ids[1] == 278488 and this == true, 'the helm is the best head of an arms warrior')
   check(NS.bestInSlot('warrior/arms', 1) == nil, 'an item the guide does not list has no slot')
   local other
   for id, slot in pairs(NS.SLOT_OF['warrior/arms']) do
@@ -552,7 +552,7 @@ do
   end
   check(other ~= nil, 'the guide lists items that are not the best of their slot')
   MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
-  slash('start item:12640 item:' .. other[1])
+  slash('start item:278488 item:' .. other[1])
   from('Bob', 'RESP', NS.session.id, '1', '1', 'warrior/arms', 'WARRIOR', '', '')
   from('Bob', 'RESP', NS.session.id, '2', '1', 'warrior/arms', 'WARRIOR', '', '')
   check(MOCK.findLike('FontString', '^BiS in slot$') ~= nil and MOCK.findLike('FontString', 'This item') ~= nil, 'the best item itself is marked as this item')
@@ -575,7 +575,7 @@ check(ProblemLootcouncilDB.answerCount == 6 and not MOCK.find('Button', 'Add a b
 local function drop(n) local b = _G['ProblemLootcouncilAnswerName' .. n].remove; b.scripts.OnClick(b) end
 drop(6)
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
-MOCK.sent = {}; slash('start item:12640')
+MOCK.sent = {}; slash('start item:278488')
 sentNames = nil; for _, m in ipairs(MOCK.sent) do if m:find('^NAMES') then sentNames = m end end
 check(sentNames and sentNames:find('%^5%^%^%^%^PvP%^Option 5$') and NS.session.count == 5, 'the session carries how many there are')
 local function answerButtons() local k = 0; for _, f in ipairs(MOCK.frames) do if f.__kind == 'Button' and vis(f) and f:IsShown() and f.width == 104 and f.height == 22 then k = k + 1 end end; return k end
@@ -638,7 +638,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.2', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.3.3', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -646,11 +646,11 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.3.2' and memberLabel('Tester'):find('0%.3%.2'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.3.3' and memberLabel('Tester'):find('0%.3%.3'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
-from('Bob', 'VER', '0.3.2^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
-check(memberLabel('Bob'):find('0%.3%.2') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
-MOCK.sent = {}; MOCK.click('Check who has the addon'); check(#MOCK.sent == 0 and NS.versions.Bob == '0.3.2', 'asking again at once does nothing')
+from('Bob', 'VER', '0.3.3^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
+check(memberLabel('Bob'):find('0%.3%.3') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
+MOCK.sent = {}; MOCK.click('Check who has the addon'); check(#MOCK.sent == 0 and NS.versions.Bob == '0.3.3', 'asking again at once does nothing')
 NS.versionAsked = 0; MOCK.sent = {}; MOCK.click('History'); MOCK.click('Settings')
 asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
 check(asked and NS.versions.Bob == nil, 'opening the settings tab in a group asks anew')
@@ -658,12 +658,12 @@ MOCK.roster = nil; NS.versionAsked, NS.versions = nil, {}
 MOCK.click('History'); MOCK.sent = {}; MOCK.click('Settings'); check(#MOCK.sent == 0 and not vis(MOCK.find('Button', 'Check who has the addon')), 'alone there is no one to ask')
 
 -- items the class cannot use are passed on without asking
-MOCK.kind = { [90001] = { 4, 4 }, [90002] = { 4, 2 }, [90003] = { 2, 1 }, [90004] = { 2, 10 }, [90005] = { 4, 6 }, [90006] = { 4, 8 }, [90007] = { 4, 1 }, [90008] = { 2, 6 }, [90009] = { 2, 0 }, [90010] = { 2, 14 }, [12640] = { 4, 4 } }
+MOCK.kind = { [90001] = { 4, 4 }, [90002] = { 4, 2 }, [90003] = { 2, 1 }, [90004] = { 2, 10 }, [90005] = { 4, 6 }, [90006] = { 4, 8 }, [90007] = { 4, 1 }, [90008] = { 2, 6 }, [90009] = { 2, 0 }, [90010] = { 2, 14 }, [278488] = { 4, 4 } }
 local function cannot(class, id) MOCK.class = class; return NS.cannotUse(id) end
 check(cannot('DRUID', 90001) and cannot('DRUID', 90003) and cannot('DRUID', 90005) and not cannot('DRUID', 90002) and not cannot('DRUID', 90004) and not cannot('DRUID', 90006) and not cannot('DRUID', 90007), 'a druid cannot use plate, an axe or a shield, and can use leather, a staff, an idol and cloth')
 check(not cannot('DRUID', 90008) and not cannot('ROGUE', 90009) and not cannot('MAGE', 90010), 'what Forever may have opened to a class, and kinds that are not judged, are left alone')
 check(not cannot('WARRIOR', 90001) and not cannot('WARRIOR', 90003) and cannot('WARRIOR', 90006) and cannot('MAGE', 90002) and cannot('PRIEST', 90003) and cannot('HUNTER', 90001), 'each class by its own armor and weapons')
-check(cannot('MAGE', 12640) and not cannot('WARRIOR', 12640), 'Lionheart Helm is plate')
+check(cannot('MAGE', 278488) and not cannot('WARRIOR', 278488), 'the helm is plate')
 MOCK.class = 'DRUID'
 local listed; for id in pairs(NS.BIS['druid/balance']) do listed = id; break end
 MOCK.kind[listed] = { 4, 4 }; check(not NS.cannotUse(listed), 'an item a Wowhead guide of the class lists is never passed on')
@@ -696,18 +696,18 @@ ProblemLootcouncilDB.autoPass = nil; MOCK.kind, MOCK.roster, MOCK.class = nil, n
 -- the one who opens a session is on its council, however the game spells the name
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
 check(NS.isMe('Tester') and NS.isMe('Tester-Mock') and NS.isMe('raid1') and not NS.isMe('Bob') and not NS.isMe('raid2') and not NS.isMe(nil), 'the player is known plain, with a realm and as a unit')
-slash('start item:12640 item:12587'); s = NS.session
-MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', 'START^' .. s.id .. '^12640,12587', 'RAID', 'raid1')
+slash('start item:278488 item:12587'); s = NS.session
+MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', 'START^' .. s.id .. '^278488,12587', 'RAID', 'raid1')
 check(NS.session == s and s.leader == 'Tester' and #s.items == 2, 'the echo of its own session is not taken for a new one')
 MOCK.fire('CHAT_MSG_ADDON', 'ProblemLC', 'ADD^' .. s.id .. '^19325', 'RAID', 'Tester-Mock'); check(#s.items == 2, 'nor is loot added twice')
-MOCK.roster[2][2] = 2; from('Bob', 'START', s.id, '12640'); MOCK.roster[2][2] = 0
+MOCK.roster[2][2] = 2; from('Bob', 'START', s.id, '278488'); MOCK.roster[2][2] = 0
 check(NS.session == s and s.leader == 'Tester', 'and a session that is open is not opened again by another')
 s.council = {}; check(NS.isCouncil('Tester') and not NS.isCouncil('Bob'), 'whoever opened the session is on its council, whatever the list says')
 MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.3%.2%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.3%.3%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -715,7 +715,7 @@ MOCK.roster = nil
 MOCK.party = true
 MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' } }
 ProblemLootcouncilDB.announce = true; MOCK.said = {}
-slash('start item:12640'); s = NS.session
+slash('start item:278488'); s = NS.session
 from('Bob', 'RESP', s.id, '1', '1', 'warrior/arms', 'WARRIOR', '', 'a note that is far too long for the column it is in')
 local noteRow; for _, f in ipairs(MOCK.frames) do if f.candidate == 'Bob' and vis(f) then noteRow = f end end
 noteRow.scripts.OnEnter(noteRow)
@@ -817,7 +817,7 @@ NS.open(true)
 check(vis(win) and not vis(stage) and not vis(ProblemLootcouncilAddField), 'a raider who cannot open a session sees no list to fill')
 MOCK.chat = {}
 check(NS.stage({ 278555 }) == 0 and #NS.pending == 0 and chatHas('Only the group leader or master looter can hand out items'), 'and is told so on trying')
-from('Bob', 'START', 'handsid', '12640'); MOCK.chat = {}
+from('Bob', 'START', 'handsid', '278488'); MOCK.chat = {}
 cursor = { 'item', 278555 }; win.scripts.OnMouseUp(win)
 check(#NS.session.items == 1 and #NS.pending == 0 and chatHas('Only the one who opened the session can add items'), 'nor can anyone add to the session of another')
 from('Bob', 'END', 'handsid'); MOCK.roster, cursor = nil, nil
@@ -841,7 +841,7 @@ local realSend, timers = C_ChatInfo.SendAddonMessage, {}
 local result, got = 0, {}
 C_ChatInfo.SendAddonMessage = function(_, msg) if result == 0 then got[#got + 1] = msg end; return result end
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
-slash('start item:12640')
+slash('start item:278488')
 check(#got >= 1 and got[1]:find('^START') and NS.queued() == 0, 'with nothing in the way a message goes out at once')
 got, result = {}, 11
 NS.respond(1, 1)
@@ -888,7 +888,7 @@ check(#members == 3 and members[1].name == 'Tester Stone' and members[2].name ==
 MOCK.sent = {}
 slash('council add bob marsh')
 check(ProblemLootcouncilDB.council['Bob Marsh'] == true, '/plc council add takes a name in two parts')
-slash('start item:12640')
+slash('start item:278488')
 s = NS.session
 check(s and s.leader == 'Tester Stone' and NS.isCouncil('Tester Stone') and NS.isCouncil('Bob Marsh') and not NS.isCouncil('Bob Hill'), 'the one who opens the session leads it and is on its council')
 check(vis(ProblemLootcouncilFrame), 'and their window stays open')
