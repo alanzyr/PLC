@@ -4,7 +4,7 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.4.0). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
+This is an early version (0.4.1). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
@@ -40,9 +40,8 @@ The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a
 
 The addon does not read talents. Each player picks the guide their ranks are read from, with the Spec button under the answer buttons or in the settings. Until then it is the first guide of the class.
 
-The data covers 28 guides, one per spec, with Feral split into cat and bear. It was read on 2026-12-13 and does not update by itself. Three things to know about it:
+The data covers 28 guides, one per spec, with Feral split into cat and bear. It was read on 2026-12-28 and does not update by itself. Two things to know about it:
 
-- Holy Paladin has a pre-raid list only.
 - The Warlock and Balance Druid guides do not name a phase.
 - Some Warlock ranks are cut short, because Wowhead puts several lines in one cell there.
 
@@ -73,7 +72,7 @@ A test is a session of its own kind. A real session never takes over its made-up
 
 The Settings tab: `/plc settings`, or right-click the minimap button.
 
-- **Loot goes on the list**: never, rare and better, or epic and better. This is what looting puts on the list of items to hand out.
+- **Loot goes on the list**: never, rare and better, or epic and better. This is what looting in a raid puts on the list of items to hand out. In a party of five looting puts nothing on it.
 - **Announce awards as a raid warning**
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**

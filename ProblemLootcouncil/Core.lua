@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.4.0'              -- the same as in the toc file
+V.VERSION = '0.4.1'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -887,7 +887,7 @@ function V.testSession()
 end
 
 -- ---------------------------------------------------------------- loot
--- The leader or master looter opens a corpse or chest in a group: its items of the chosen quality are put aside, on
+-- The leader or master looter opens a corpse or chest in a raid: its items of the chosen quality are put aside, on
 -- the list of items to hand out. Nothing is sent to the raid: that takes Start session, or with a session of this
 -- player open, the button that adds what was put aside. Each dropped item is taken once, however often the loot
 -- window is opened again.
@@ -895,7 +895,8 @@ V.AUTO = { off = 0, rare = 3, epic = 4 }
 local taken = {}
 function V.lootOpened()
   local least = V.AUTO[ProblemLootcouncilDB.auto] or 0
-  if least == 0 or not V.channel() or not V.isLeader(V.me()) then return end
+  -- only in a raid: in a party of five the loot is rolled for, and the list would fill with what is long gone
+  if least == 0 or not (IsInRaid and IsInRaid()) or not V.isLeader(V.me()) then return end
   if V.session and V.session.leader ~= V.me() then return end
   local list = {}
   for slot = 1, GetNumLootItems() do
@@ -1119,7 +1120,7 @@ local function help()
   V.print('/plc start [items] - open a session (shift-click the items), or without items: with what you put aside in the window')
   V.print('/plc add [items] - add items to the session')
   V.print('/plc bags - put the raid loot in your bags aside, or into the session you have open')
-  V.print('/plc auto epic, auto rare, auto off - what goes on the list of items to hand out when you loot as leader')
+  V.print('/plc auto epic, auto rare, auto off - what goes on the list of items to hand out when you loot in a raid as leader')
   V.print('/plc end - close the session')
   V.print('/plc show - open the window on the session')
   V.print('/plc settings - the settings tab')
@@ -1190,7 +1191,7 @@ local function command(text)
     local choice = rest:lower()
     if V.AUTO[choice] then ProblemLootcouncilDB.auto = choice; changed() end
     local now = ProblemLootcouncilDB.auto
-    V.print(now == 'off' and 'Looting puts nothing on the list.' or ('Looting as leader or master looter puts items of ' .. now .. ' quality and better on the list of items to hand out.'))
+    V.print(now == 'off' and 'Looting puts nothing on the list.' or ('Looting in a raid as leader or master looter puts items of ' .. now .. ' quality and better on the list of items to hand out.'))
   elseif verb == 'announce' then
     ProblemLootcouncilDB.announce = not ProblemLootcouncilDB.announce
     V.print('Awards are ' .. (ProblemLootcouncilDB.announce and 'announced as a raid warning.' or 'not announced.'))

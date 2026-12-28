@@ -220,6 +220,9 @@ slash('auto epic'); corpse = { guid = 'Creature-6', { 20007, 4 } }; MOCK.sent = 
 loot(); check(#s.items == 5 and #NS.pending == 1 and #MOCK.sent == 0, 'loot during the session waits on the list too')
 NS.startStaged(); check(#s.items == 6 and s.items[6].id == 20007 and #NS.pending == 0 and MOCK.sent[1]:find('^ADD'), 'until the leader adds it to the session')
 slash('end'); check(NS.session == nil, 'the leader ends it')
+MOCK.party = true; corpse = { guid = 'Creature-7', { 20008, 4 } }
+loot(); check(#NS.pending == 0, 'nothing in a party of five, also for its leader')
+MOCK.party = nil
 MOCK.roster = nil; corpse = { guid = 'Creature-5', { 20006, 4 } }
 loot(); check(NS.session == nil and #NS.pending == 0, 'nothing when alone')
 
@@ -644,7 +647,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.0', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.1', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -652,7 +655,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.4.0' and memberLabel('Tester'):find('0%.4%.0'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.4.1' and memberLabel('Tester'):find('0%.4%.1'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.3^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.3') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -713,7 +716,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.4%.0%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.4%.1%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 

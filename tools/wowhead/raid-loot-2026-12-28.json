@@ -1,0 +1,948 @@
+[
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Brooch of the Wardens Fragments",
+  "items": [
+   {
+    "id": 277136,
+    "name": "Brooch of the Wardens"
+   },
+   {
+    "id": 277172,
+    "name": "Corrupted Chillhowl Shard"
+   },
+   {
+    "id": 277174,
+    "name": "Corrupted Dreadspinner Shard"
+   },
+   {
+    "id": 277179,
+    "name": "Corrupted Amethrax Shard"
+   },
+   {
+    "id": 277175,
+    "name": "Corrupted Tangleclaw Shard"
+   },
+   {
+    "id": 277178,
+    "name": "Corrupted Sorrowful Shard"
+   },
+   {
+    "id": 277154,
+    "name": "Corrupted Gemstone"
+   },
+   {
+    "id": 277153,
+    "name": "Intricate Filigree"
+   }
+  ]
+ },
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Chillhowl",
+  "items": [
+   {
+    "id": 278555,
+    "name": "Deepscar Knucklebreaker"
+   },
+   {
+    "id": 278666,
+    "name": "Crystalstring Hornbow"
+   },
+   {
+    "id": 18204,
+    "name": "Eskhandar's Pelt"
+   },
+   {
+    "id": 278615,
+    "name": "Crown of the Hollow Queen"
+   },
+   {
+    "id": 278607,
+    "name": "Auroral Epaulets"
+   },
+   {
+    "id": 278616,
+    "name": "Winterhide Cinch"
+   },
+   {
+    "id": 278611,
+    "name": "Legguards of Bitter Cold"
+   },
+   {
+    "id": 278656,
+    "name": "Snowrunners"
+   },
+   {
+    "id": 278657,
+    "name": "Deepwell Armguards"
+   },
+   {
+    "id": 279493,
+    "name": "Chillhowl's Dominion"
+   }
+  ]
+ },
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Khalith the Dreadspinner",
+  "items": [
+   {
+    "id": 278664,
+    "name": "Gallowsbough"
+   },
+   {
+    "id": 278939,
+    "name": "The Hanging Thread"
+   },
+   {
+    "id": 278659,
+    "name": "Webwoven Sash"
+   },
+   {
+    "id": 278934,
+    "name": "Dreadspun Legwraps"
+   },
+   {
+    "id": 278660,
+    "name": "Twin Fang Mantle"
+   },
+   {
+    "id": 278935,
+    "name": "Scarletfang Vest"
+   },
+   {
+    "id": 278942,
+    "name": "Gravesilk Mantle"
+   },
+   {
+    "id": 278938,
+    "name": "Venomclasp Gauntlets"
+   },
+   {
+    "id": 279496,
+    "name": "Broodweaver's Sabatons"
+   }
+  ]
+ },
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Amethrax",
+  "items": [
+   {
+    "id": 278614,
+    "name": "Strataspike"
+   },
+   {
+    "id": 278658,
+    "name": "Crystalline Rampart"
+   },
+   {
+    "id": 278921,
+    "name": "Ring of Violet Diamonds"
+   },
+   {
+    "id": 278662,
+    "name": "Garb of Endless Gleam"
+   },
+   {
+    "id": 278918,
+    "name": "Gemcutter's Grips"
+   },
+   {
+    "id": 278919,
+    "name": "Pulsewalker Boots"
+   }
+  ]
+ },
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Elder Tangleclaw",
+  "items": [
+   {
+    "id": 278669,
+    "name": "Blackmaw Chopper"
+   },
+   {
+    "id": 278668,
+    "name": "The Tangleclaw"
+   },
+   {
+    "id": 278963,
+    "name": "Totem of Elders"
+   },
+   {
+    "id": 278962,
+    "name": "Omenfur Pelt"
+   },
+   {
+    "id": 278947,
+    "name": "Hands of the Ancestors"
+   },
+   {
+    "id": 278958,
+    "name": "Greatbear Legguards"
+   },
+   {
+    "id": 279497,
+    "name": "Warbelt of the Wildlord"
+   },
+   {
+    "id": 278960,
+    "name": "Crown of the Blackmaw"
+   },
+   {
+    "id": 278961,
+    "name": "Earthshaker Sabatons"
+   }
+  ]
+ },
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Well of Sorrow",
+  "items": [
+   {
+    "id": 278661,
+    "name": "Hexcalibur"
+   },
+   {
+    "id": 278933,
+    "name": "Riptide Pendant"
+   },
+   {
+    "id": 278931,
+    "name": "Breastplate of the Drowned Moon"
+   }
+  ]
+ },
+ {
+  "raid": "The Barrow Deeps",
+  "boss": "Trash Drops",
+  "items": [
+   {
+    "id": 278992,
+    "name": "Barrow Bastion"
+   },
+   {
+    "id": 279512,
+    "name": "Ring of Feral Hunger"
+   },
+   {
+    "id": 279511,
+    "name": "Rootsilk Cuffs"
+   },
+   {
+    "id": 18291,
+    "name": "Schematic: Force Reactive Disk"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Bandalar",
+  "items": [
+   {
+    "id": 278202,
+    "name": "Dreampiercer"
+   },
+   {
+    "id": 278209,
+    "name": "Bandalar's Grasp"
+   },
+   {
+    "id": 18202,
+    "name": "Eskhandar's Left Claw"
+   },
+   {
+    "id": 278208,
+    "name": "Seed of Eternity"
+   },
+   {
+    "id": 278519,
+    "name": "Votive Ring"
+   },
+   {
+    "id": 278215,
+    "name": "Drape of the Black Thorn"
+   },
+   {
+    "id": 278210,
+    "name": "Moonwake Bands"
+   },
+   {
+    "id": 278203,
+    "name": "Moonwoven Leggings"
+   },
+   {
+    "id": 278212,
+    "name": "Mantle of the Greatstag"
+   },
+   {
+    "id": 278509,
+    "name": "Vest of the Lightless Sky"
+   },
+   {
+    "id": 278204,
+    "name": "Wildkeeper's Cord"
+   },
+   {
+    "id": 278211,
+    "name": "Grovewalker Treads"
+   },
+   {
+    "id": 278206,
+    "name": "Dreamcaller's Visage"
+   },
+   {
+    "id": 278213,
+    "name": "Stormroot Bindings"
+   },
+   {
+    "id": 278205,
+    "name": "Longwatch Handguards"
+   },
+   {
+    "id": 278496,
+    "name": "Starbreaker Gauntlets"
+   },
+   {
+    "id": 278207,
+    "name": "Ironoak Breastplate"
+   },
+   {
+    "id": 278513,
+    "name": "Belt of Fallen Kingdoms"
+   },
+   {
+    "id": 278214,
+    "name": "Rootbreaker Boots"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Time-Lost Battalion",
+  "items": [
+   {
+    "id": 278218,
+    "name": "Rumination"
+   },
+   {
+    "id": 278260,
+    "name": "Wraithfang Knives"
+   },
+   {
+    "id": 278269,
+    "name": "Basaltus' Seal"
+   },
+   {
+    "id": 278259,
+    "name": "Phantom Commander Cloak"
+   },
+   {
+    "id": 278520,
+    "name": "Moonscribe Trousers"
+   },
+   {
+    "id": 278254,
+    "name": "Footwraps of the Fallen Watch"
+   },
+   {
+    "id": 278264,
+    "name": "Vaelorian's Clutches"
+   },
+   {
+    "id": 278257,
+    "name": "Spiritbound Wristguards"
+   },
+   {
+    "id": 278256,
+    "name": "Belt of Endless Marches"
+   },
+   {
+    "id": 279489,
+    "name": "Starcaller Cord"
+   },
+   {
+    "id": 278266,
+    "name": "Legionstriders"
+   },
+   {
+    "id": 278526,
+    "name": "Pauldrons of Zin-Azshari"
+   },
+   {
+    "id": 278267,
+    "name": "Legguards of the Last Stand"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Old Gloomlurker",
+  "items": [
+   {
+    "id": 278227,
+    "name": "Dreadmire Hatchet"
+   },
+   {
+    "id": 278226,
+    "name": "Wand of Forgotten Wails"
+   },
+   {
+    "id": 278419,
+    "name": "Old Gloomlurker Eye"
+   },
+   {
+    "id": 278426,
+    "name": "Gloomrunner's Ring"
+   },
+   {
+    "id": 278514,
+    "name": "Shroud of Bygone Thrones"
+   },
+   {
+    "id": 278420,
+    "name": "Robe of Unseen Whispers"
+   },
+   {
+    "id": 278508,
+    "name": "Last Seer's Handwraps"
+   },
+   {
+    "id": 278413,
+    "name": "Mirewoven Mitts"
+   },
+   {
+    "id": 278421,
+    "name": "Spaulders of Lost Paths"
+   },
+   {
+    "id": 278414,
+    "name": "Miststalker Leggings"
+   },
+   {
+    "id": 278503,
+    "name": "Boots of Hidden Tracks"
+   },
+   {
+    "id": 278417,
+    "name": "Helm of the Murkwatch"
+   },
+   {
+    "id": 278422,
+    "name": "Gloomhide Chestguard"
+   },
+   {
+    "id": 278510,
+    "name": "Thunderwake Handguards"
+   },
+   {
+    "id": 278416,
+    "name": "Belt of Faded Steps"
+   },
+   {
+    "id": 278425,
+    "name": "Patient Terror Pauldrons"
+   },
+   {
+    "id": 278418,
+    "name": "Suffocating Gauntlets"
+   },
+   {
+    "id": 278424,
+    "name": "Girdle of the Drowned"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Kathris the Haunted",
+  "items": [
+   {
+    "id": 278229,
+    "name": "Soulrip Staff"
+   },
+   {
+    "id": 278453,
+    "name": "Whisperchain Amulet"
+   },
+   {
+    "id": 278449,
+    "name": "Tunic of the Restless"
+   },
+   {
+    "id": 278450,
+    "name": "Phantomspeaker Mask"
+   },
+   {
+    "id": 278445,
+    "name": "Vambraces of Bound Spirit"
+   },
+   {
+    "id": 279030,
+    "name": "Corrupted Pauldrons of the Harbinger"
+   },
+   {
+    "id": 279029,
+    "name": "Corrupted Pauldrons of the Sentinel"
+   },
+   {
+    "id": 279028,
+    "name": "Corrupted Pauldrons of the Warden"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Elder Minderel",
+  "items": [
+   {
+    "id": 278317,
+    "name": "Shroud of Vitality"
+   },
+   {
+    "id": 278318,
+    "name": "Headdress of Enduring Faith"
+   },
+   {
+    "id": 278312,
+    "name": "Frozen Shoulderpads"
+   },
+   {
+    "id": 278541,
+    "name": "Vest of Unshackled Beasts"
+   },
+   {
+    "id": 278313,
+    "name": "Cowl of Winter's Grace"
+   },
+   {
+    "id": 278542,
+    "name": "Dreamsap Wristguards"
+   },
+   {
+    "id": 278319,
+    "name": "Leggings of the White Summit"
+   },
+   {
+    "id": 278480,
+    "name": "Foreststalker Treads"
+   },
+   {
+    "id": 278320,
+    "name": "Waistband of Ala'ro"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Council of Thorns",
+  "items": [
+   {
+    "id": 278456,
+    "name": "Rootbinder's Boots"
+   },
+   {
+    "id": 278443,
+    "name": "Leggings of Ancient Council"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Ancient of Decay",
+  "items": [
+   {
+    "id": 278217,
+    "name": "Wyr'raendor, the Rotcleaver"
+   },
+   {
+    "id": 278271,
+    "name": "Seed of Unreason"
+   },
+   {
+    "id": 278270,
+    "name": "Decayer's Drape"
+   },
+   {
+    "id": 278247,
+    "name": "Hood of Twisted Renewal"
+   },
+   {
+    "id": 279484,
+    "name": "Shawl of the Seventh Vision"
+   },
+   {
+    "id": 278236,
+    "name": "Robe of Withered Boughs"
+   },
+   {
+    "id": 278237,
+    "name": "Mask of Festering Madness"
+   },
+   {
+    "id": 278250,
+    "name": "Sporebloom Bracers"
+   },
+   {
+    "id": 279485,
+    "name": "Gloves of Unbound Thought"
+   },
+   {
+    "id": 278248,
+    "name": "Leggings of Forgotten Duty"
+   },
+   {
+    "id": 278251,
+    "name": "Blightbark Hauberk"
+   },
+   {
+    "id": 278511,
+    "name": "Kaldorei Resistance Leggings"
+   },
+   {
+    "id": 278238,
+    "name": "Thornrot Treads"
+   },
+   {
+    "id": 279486,
+    "name": "Dynastic Breastplate"
+   },
+   {
+    "id": 278239,
+    "name": "Grips of Fading Life"
+   },
+   {
+    "id": 278240,
+    "name": "Rootbound Girdle"
+   },
+   {
+    "id": 272403,
+    "name": "Valiant's Waistguard"
+   },
+   {
+    "id": 278253,
+    "name": "Fallen Grove Sabatons"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Sylvestris Dusksong",
+  "items": [
+   {
+    "id": 18203,
+    "name": "Eskhandar's Right Claw"
+   },
+   {
+    "id": 278220,
+    "name": "Stormwraith's Talon"
+   },
+   {
+    "id": 278219,
+    "name": "Featherstorm Longbow"
+   },
+   {
+    "id": 278278,
+    "name": "Libram of the Wild Sky"
+   },
+   {
+    "id": 278546,
+    "name": "Shockseed Amulet"
+   },
+   {
+    "id": 278280,
+    "name": "Tempestwing Circlet"
+   },
+   {
+    "id": 278272,
+    "name": "Belt of Restorative Gales"
+   },
+   {
+    "id": 278273,
+    "name": "Roostkeeper's Visage"
+   },
+   {
+    "id": 278294,
+    "name": "Dusksong Dungarees"
+   },
+   {
+    "id": 278275,
+    "name": "Cuirass of the Broken Oath"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Gharalis the Abyssal",
+  "items": [
+   {
+    "id": 278228,
+    "name": "Halberd of Regret"
+   },
+   {
+    "id": 280206,
+    "name": "Abysswalker Greathammer"
+   },
+   {
+    "id": 278504,
+    "name": "Gharalis' Nightmare"
+   },
+   {
+    "id": 278434,
+    "name": "Specterskin Bracers"
+   },
+   {
+    "id": 278428,
+    "name": "Cincture of Possession"
+   },
+   {
+    "id": 279491,
+    "name": "Stagspeaker Sash"
+   },
+   {
+    "id": 278442,
+    "name": "Sunken Spaulders"
+   },
+   {
+    "id": 278435,
+    "name": "Bands of the Abyss"
+   },
+   {
+    "id": 278431,
+    "name": "Pauldrons of the Hollow God"
+   },
+   {
+    "id": 278436,
+    "name": "Leggings of Borrowed Flesh"
+   },
+   {
+    "id": 279492,
+    "name": "Boots of Gentle Rain"
+   },
+   {
+    "id": 278432,
+    "name": "Helm of the Empty Vessel"
+   },
+   {
+    "id": 278545,
+    "name": "Dawnbloom Bracers"
+   },
+   {
+    "id": 278439,
+    "name": "Monolith Sabatons"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Anara Chillwind",
+  "items": [
+   {
+    "id": 278221,
+    "name": "Eventide Blade"
+   },
+   {
+    "id": 278305,
+    "name": "Wand of Pale Light"
+   },
+   {
+    "id": 278304,
+    "name": "Prism of Duality"
+   },
+   {
+    "id": 278311,
+    "name": "Ring of Last Light"
+   },
+   {
+    "id": 278299,
+    "name": "Robe of Veiled Stars"
+   },
+   {
+    "id": 278306,
+    "name": "Moonstep Slippers"
+   },
+   {
+    "id": 278307,
+    "name": "Starshaper Vestments"
+   },
+   {
+    "id": 278300,
+    "name": "Astral Bindings"
+   },
+   {
+    "id": 278302,
+    "name": "Crown of the Crescent Hunt"
+   },
+   {
+    "id": 278524,
+    "name": "Moon Guard Warhelm"
+   },
+   {
+    "id": 278309,
+    "name": "Starfall Leggings"
+   },
+   {
+    "id": 278301,
+    "name": "Phasewalkers"
+   },
+   {
+    "id": 278310,
+    "name": "Gauntlets of Lunar Resolve"
+   },
+   {
+    "id": 278303,
+    "name": "Shattering Star Girdle"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Tracker Stillwind",
+  "items": [
+   {
+    "id": 278412,
+    "name": "Cloak of the Unerring"
+   },
+   {
+    "id": 278389,
+    "name": "Wildweave Pants"
+   },
+   {
+    "id": 278390,
+    "name": "Godhunter Grips"
+   },
+   {
+    "id": 279042,
+    "name": "Corrupted Boots of the Harbinger"
+   },
+   {
+    "id": 279041,
+    "name": "Corrupted Boots of the Sentinel"
+   },
+   {
+    "id": 279040,
+    "name": "Corrupted Boots of the Warden"
+   },
+   {
+    "id": 16665,
+    "name": "Tome of Tranquilizing Shot"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "Nythus the Dreambound",
+  "items": [
+   {
+    "id": 278405,
+    "name": "Despair's End"
+   },
+   {
+    "id": 278475,
+    "name": "Gorget of Remorse"
+   },
+   {
+    "id": 278429,
+    "name": "Dreambound Husk"
+   },
+   {
+    "id": 278464,
+    "name": "Gloves of Bitter Service"
+   },
+   {
+    "id": 278473,
+    "name": "Sky-Shorn Bracers"
+   },
+   {
+    "id": 278394,
+    "name": "Drake Root Pauldrons"
+   }
+  ]
+ },
+ {
+  "raid": "Hyjal Summit",
+  "boss": "The Wild King",
+  "items": [
+   {
+    "id": 278477,
+    "name": "Sorlandris, Branch of a Thousand Shapes"
+   },
+   {
+    "id": 280213,
+    "name": "Darkened Apotheosis Signet"
+   },
+   {
+    "id": 279026,
+    "name": "Corrupted Chestguard of the Harbinger"
+   },
+   {
+    "id": 279025,
+    "name": "Corrupted Chestguard of the Sentinel"
+   },
+   {
+    "id": 279024,
+    "name": "Corrupted Chestguard of the Warden"
+   }
+  ]
+ },
+ {
+  "raid": "Onyxia's Lair",
+  "boss": "Onyxia",
+  "items": [
+   {
+    "id": 17064,
+    "name": "Shard of the Scale"
+   },
+   {
+    "id": 17067,
+    "name": "Ancient Cornerstone Grimoire"
+   },
+   {
+    "id": 17078,
+    "name": "Sapphiron Drape"
+   },
+   {
+    "id": 18205,
+    "name": "Eskhandar's Collar"
+   },
+   {
+    "id": 18403,
+    "name": "Dragonslayer's Signet"
+   },
+   {
+    "id": 18404,
+    "name": "Onyxia Tooth Pendant"
+   },
+   {
+    "id": 228166,
+    "name": "Key to the Kingdom"
+   },
+   {
+    "id": 278476,
+    "name": "Bark of the Scale"
+   },
+   {
+    "id": 278548,
+    "name": "Sash of the Broodmother"
+   },
+   {
+    "id": 279047,
+    "name": "Black Court Bindings"
+   },
+   {
+    "id": 280887,
+    "name": "Demonheart Skullcap"
+   },
+   {
+    "id": 280924,
+    "name": "Crown of Conviction"
+   },
+   {
+    "id": 280977,
+    "name": "Grovekeeper Cover"
+   }
+  ]
+ }
+]

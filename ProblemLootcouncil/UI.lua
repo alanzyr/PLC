@@ -798,7 +798,7 @@ local function buildSettings()
   settings.auto:SetPoint('TOPLEFT', 12, -34)
   local autoHint = label(o, 'GameFontDisableSmall', 396)
   autoHint:SetPoint('TOPLEFT', 14, -60)
-  autoHint:SetText('As leader or master looter. Nothing is sent before Start session.')
+  autoHint:SetText('In a raid, as leader or master looter. Sent only by Start session.')
   settings.ticks = {
     tick(o, 'ProblemLootcouncilSettingsAnnounce', -84, 'Announce awards as a raid warning', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
     tick(o, 'ProblemLootcouncilSettingsTooltip', -110, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
