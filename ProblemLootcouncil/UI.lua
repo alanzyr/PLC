@@ -879,11 +879,12 @@ local function buildSettings()
   autoHint:SetPoint('TOPLEFT', 14, -60)
   autoHint:SetText('When you loot in a raid as leader or master looter.')
   settings.ticks = {
-    tick(o, 'ProblemLootcouncilSettingsAnnounce', -84, 'Announce awards as a raid warning', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
-    tick(o, 'ProblemLootcouncilSettingsTooltip', -110, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
-    tick(o, 'ProblemLootcouncilSettingsMinimap', -136, 'Minimap button', function() return ProblemLootcouncilDB.minimap ~= false end,
+    tick(o, 'ProblemLootcouncilSettingsLootSelf', -80, 'As master looter, loot those items to my own bags', function() return ProblemLootcouncilDB.lootSelf == true end, function(v) ProblemLootcouncilDB.lootSelf = v end),
+    tick(o, 'ProblemLootcouncilSettingsAnnounce', -101, 'Announce awards as a raid warning', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
+    tick(o, 'ProblemLootcouncilSettingsTooltip', -122, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),
+    tick(o, 'ProblemLootcouncilSettingsMinimap', -143, 'Minimap button', function() return ProblemLootcouncilDB.minimap ~= false end,
       function(v) ProblemLootcouncilDB.minimap = v; V.updateMinimapButton() end),
-    tick(o, 'ProblemLootcouncilSettingsAutoPass', -162, 'Pass by yourself on items your class cannot use', function() return ProblemLootcouncilDB.autoPass ~= false end, function(v) ProblemLootcouncilDB.autoPass = v end),
+    tick(o, 'ProblemLootcouncilSettingsAutoPass', -164, 'Pass by yourself on items your class cannot use', function() return ProblemLootcouncilDB.autoPass ~= false end, function(v) ProblemLootcouncilDB.autoPass = v end),
   }
   settings.spec = button(o, 'Spec', 320, function() V.nextGuide(); V.refresh() end)
   settings.spec:SetPoint('TOPLEFT', 12, -196)

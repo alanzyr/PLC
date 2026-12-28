@@ -647,7 +647,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.3', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.4', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -655,7 +655,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.4.3' and memberLabel('Tester'):find('0%.4%.3'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.4.4' and memberLabel('Tester'):find('0%.4%.4'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.3^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.3') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -716,7 +716,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.4%.3%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.4%.4%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -1092,6 +1092,43 @@ do
   pick(P, 'Dan'); ProblemLootcouncilDB.history = was; NS.refresh()
   check(not MOCK.find('Button', 'Show all'):IsShown(), 'a winner who is no longer in the history narrows nothing')
   slash('history')
+end
+
+-- the master looter takes the loot to their own bags, when that is switched on
+do
+  local wasPending, wasParty, wasRoster, wasLoot = NS.pending, MOCK.party, MOCK.roster, MOCK.loot
+  NS.pending = {}
+  MOCK.party = nil; MOCK.roster = { { 'Tester', 2 }, { 'Bob', 0 }, { 'Cara', 0 } }; MOCK.loot = { 'master', nil, 1 }
+  ProblemLootcouncilDB.auto = 'epic'
+  local given = {}
+  local cand = { 'Bob', 'Tester-Realm', 'Cara' }
+  local oldLink, oldInfo, oldNum, oldSrc = GetLootSlotLink, GetLootSlotInfo, GetNumLootItems, GetLootSourceInfo
+  local body = { { 30001, 4 }, { 30002, 3 }, { nil, 0 }, { 30003, 4 } }
+  local guid = 'Creature-ml1'
+  GetNumLootItems = function() return #body end
+  GetLootSlotLink = function(i) return body[i][1] and ('|cffa335ee|Hitem:' .. body[i][1] .. ':0:0|h[Thing]|h|r') end
+  GetLootSlotInfo = function(i) return 'icon', 'Thing', 1, nil, body[i][2], false end
+  GetLootSourceInfo = function() return guid end
+  GetMasterLootCandidate = function(slot, i) return cand[i] end
+  GiveMasterLoot = function(slot, i) given[#given + 1] = slot .. '>' .. i end
+  check(ProblemLootcouncilDB.lootSelf == nil, 'it is off from the start')
+  MOCK.fire('LOOT_OPENED', false)
+  check(#NS.pending == 2 and #given == 0, 'switched off, the loot goes on the list and stays on the corpse')
+  ProblemLootcouncilDB.lootSelf = true; guid = 'Creature-ml2'
+  MOCK.fire('LOOT_OPENED', false)
+  check(#NS.pending == 4 and table.concat(given, ' ') == '4>2 1>2', 'switched on, what goes on the list is given to the looter, and nothing else: ' .. table.concat(given, ' '))
+  given = {}; MOCK.loot = { 'master', nil, 2 }; guid = 'Creature-ml3'
+  MOCK.fire('LOOT_OPENED', false)
+  check(#NS.pending == 6 and #given == 0, 'not when someone else is the master looter')
+  given = {}; MOCK.loot = { 'master', nil, 1 }; guid = 'Creature-ml4'; cand = { 'Bob', 'Cara' }
+  MOCK.fire('LOOT_OPENED', false)
+  check(#given == 0, 'and not when the game does not offer the looter the item')
+  GiveMasterLoot = nil; cand = { 'Tester' }; guid = 'Creature-ml5'
+  MOCK.fire('LOOT_OPENED', false)
+  check(#NS.pending == 10, 'a game without that call still puts the loot on the list')
+  ProblemLootcouncilDB.lootSelf = nil; GetMasterLootCandidate = nil
+  GetLootSlotLink, GetLootSlotInfo, GetNumLootItems, GetLootSourceInfo = oldLink, oldInfo, oldNum, oldSrc
+  NS.pending, MOCK.party, MOCK.roster, MOCK.loot = wasPending, wasParty, wasRoster, wasLoot
 end
 
 return'Problem Lootcouncil: ' .. n .. ' checks passed'

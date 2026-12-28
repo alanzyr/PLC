@@ -4,7 +4,7 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.4.3). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
+This is an early version (0.4.4). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
@@ -71,6 +71,7 @@ A test stays apart from real sessions. Loot or `/plc start` during a test opens 
 The Settings tab: `/plc settings`, or right-click the minimap button.
 
 - **Loot goes on the list**: never, rare and better, or epic and better. This is what looting in a raid puts on the list of items to hand out. In a party of five looting puts nothing on it.
+- **As master looter, loot those items to my own bags**: off by default. With master loot, the items that go on the list are also given to you from the loot window, so you do not have to hand each one to yourself. Other loot stays on the corpse.
 - **Announce awards as a raid warning**
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
@@ -112,7 +113,7 @@ The button **Export as text** on that tab, or `/plc export`, shows the history a
 ## What it does not do
 
 - It does not share the history. Each player keeps the awards they were present for, so the count of earlier awards is only complete for someone who was at every raid.
-- It does not take items from the corpse or accept a trade. The leader gives the item to the winner with the game's own loot window or a trade.
+- It does not give an item from the corpse to the winner, or accept a trade. The leader gives the item to the winner with the game's own loot window or a trade.
 - It does not see players without the addon. They cannot answer.
 - It does not keep a session across a reload or a disconnect.
 - The window shows 13 candidates and 11 items at a time. Scroll for the rest.

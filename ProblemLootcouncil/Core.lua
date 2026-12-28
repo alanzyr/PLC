@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.4.3'              -- the same as in the toc file
+V.VERSION = '0.4.4'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -911,12 +911,28 @@ end
 -- window is opened again.
 V.AUTO = { off = 0, rare = 3, epic = 4 }
 local taken = {}
+-- The master looter takes an item of the loot window to their own bags, when that is switched on in the settings.
+-- The game hands out master loot by a place in its list of candidates, so the looter is looked up there.
+-- Returns whether the game was asked to give the item.
+local function lootToMe(slot)
+  if type(GiveMasterLoot) ~= 'function' or type(GetMasterLootCandidate) ~= 'function' then return false end
+  for i = 1, 40 do
+    local ok, name = pcall(GetMasterLootCandidate, slot, i)
+    if ok and type(name) == 'string' and short(name) == V.me() then return (pcall(GiveMasterLoot, slot, i)) end
+  end
+  return false
+end
+function V.isMasterLooter()
+  local looter = masterLooter()
+  return looter ~= nil and isUnit(looter, V.me())
+end
+
 function V.lootOpened()
   local least = V.AUTO[ProblemLootcouncilDB.auto] or 0
   -- only in a raid: in a party of five the loot is rolled for, and the list would fill with what is long gone
   if least == 0 or not (IsInRaid and IsInRaid()) or not V.isLeader(V.me()) then return end
   if V.session and V.session.leader ~= V.me() then return end
-  local list = {}
+  local list, mine = {}, {}
   for slot = 1, GetNumLootItems() do
     local link = GetLootSlotLink(slot)
     local id = link and tonumber(link:match('item:(%d+)'))
@@ -925,7 +941,12 @@ function V.lootOpened()
       local source = GetLootSourceInfo and GetLootSourceInfo(slot) or 'loot'
       local key = source .. ':' .. slot .. ':' .. id
       if not taken[key] then taken[key] = true; list[#list + 1] = id end
+      mine[#mine + 1] = slot
     end
+  end
+  -- what went on the list goes to the master looter's bags, last slot first so that the slots keep their numbers
+  if ProblemLootcouncilDB.lootSelf and V.isMasterLooter() then
+    for i = #mine, 1, -1 do lootToMe(mine[i]) end
   end
   if #list == 0 then return end
   for _, id in ipairs(list) do
