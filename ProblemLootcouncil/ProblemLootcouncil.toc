@@ -1,12 +1,13 @@
 ## Interface: 16001
 ## Title: Problem Lootcouncil
 ## Notes: Loot council for WoW: Forever. The raid answers on each item, the council votes, the leader awards, and everyone sees how the item ranks for a spec in Wowhead's best in slot guides. Type /plc
-## Version: 0.4.1
+## Version: 0.4.2
 ## SavedVariables: ProblemLootcouncilDB
 ## SavedVariablesPerCharacter: ProblemLootcouncilCharDB
 ## IconTexture: Interface\AddOns\ProblemLootcouncil\icon
 
 Data.lua
 Core.lua
+Spec.lua
 UI.lua
 Minimap.lua

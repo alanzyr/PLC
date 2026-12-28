@@ -647,7 +647,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.1', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.2', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -655,7 +655,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.4.1' and memberLabel('Tester'):find('0%.4%.1'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.4.2' and memberLabel('Tester'):find('0%.4%.2'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.3^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.3') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -716,7 +716,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.4%.1%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.4%.2%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -983,6 +983,75 @@ do
   C_Container, C_TooltipInfo, UnitName, C_Item.GetItemCount = wasContainer, wasTip, wasName, wasCount
   TradeFrame, ClickTradeButton, GetTradePlayerItemLink, ClearCursor, wasUnitNameForTrade = nil, nil, nil, nil, nil
   MOCK.roster = nil
+end
+
+-- the guide follows the active talents
+do
+  local wasGuide = ProblemLootcouncilCharDB.guide
+  ProblemLootcouncilCharDB.guide = nil
+  MOCK.class = 'WARRIOR'; NS.updateSpec()
+  local list, read = NS.myGuides()
+  check(read == false and #list == 3 and NS.myGuide() == 'warrior/arms', 'without talents to read every guide of the class can be picked, the first to begin with')
+  check(NS.nextGuide() == true and NS.myGuide() == 'warrior/fury', 'and the Spec button moves on as before')
+  ProblemLootcouncilCharDB.guide = nil
+
+  -- the points in each tree, as Classic Era gives them
+  local pts = { 5, 31, 15 }
+  GetTalentTabInfo = function(i) return 'Tree', 'icon', pts[i], 'file' end
+  NS.updateSpec()
+  list, read = NS.myGuides()
+  local tab, how = NS.specTab()
+  check(read and tab == 2 and #list == 1 and NS.myGuide() == 'warrior/fury' and how == 'talent points 5/31/15', 'the tree with the most points is the spec: ' .. tostring(how))
+  check(NS.nextGuide() == false and NS.myGuide() == 'warrior/fury', 'and there is nothing to pick')
+  ProblemLootcouncilCharDB.guide = 'warrior/arms'
+  check(NS.myGuide() == 'warrior/fury', 'a guide picked by hand before does not stand against the talents')
+  -- as later clients give them
+  GetTalentTabInfo = function(i) return 100 + i, 'Tree', 'text', 'icon', ({ 8, 5, 38 })[i] end
+  NS.updateSpec(); check(NS.myGuide() == 'warrior/protection', 'the same from a client that answers in the newer order')
+  -- a respec is followed
+  pts = { 31, 5, 15 }; GetTalentTabInfo = function(i) return 'Tree', 'icon', pts[i], 'file' end
+  MOCK.fire('PLAYER_TALENT_UPDATE'); check(NS.myGuide() == 'warrior/arms', 'new talents are read when they change')
+  slash('spec'); check(chatHas('Your talents say Arms %(talent points 31/5/15%)'), 'the command says what was read and how')
+  -- a tie names no tree
+  pts = { 20, 20, 11 }; NS.updateSpec(); list, read = NS.myGuides()
+  check(read == false and #list == 3, 'two trees with the same points name no tree')
+
+  -- Feral has two guides: the talents give the tree, the player the guide
+  MOCK.class = 'DRUID'; pts = { 0, 35, 16 }; ProblemLootcouncilCharDB.guide = nil; NS.updateSpec()
+  list, read = NS.myGuides()
+  check(read and #list == 2 and NS.myGuide() == 'druid/feral-dps', 'a Feral druid starts as a cat')
+  check(NS.nextGuide() == true and NS.myGuide() == 'druid/feral-tank' and NS.nextGuide() and NS.myGuide() == 'druid/feral-dps', 'and moves between cat and bear')
+  GetTalentTabInfo = nil
+
+  -- the talent set of the client, with one tree for each of the three
+  MOCK.class = 'MAGE'; ProblemLootcouncilCharDB.guide = nil
+  local nodes = { [11] = { 1, 2, 3 }, [12] = { 4, 5 }, [13] = { 6 } }
+  local ranks = { 5, 3, 0, 5, 5, 1 }
+  C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+  C_Traits = {
+    GetConfigInfo = function() return { treeIDs = { 11, 12, 13 } } end,
+    GetTreeNodes = function(tree) return nodes[tree] end,
+    GetNodeInfo = function(_, node) return { activeRank = ranks[node], entryIDs = { node } } end,
+    GetEntryInfo = function(_, entry) return { definitionID = entry } end,
+    GetDefinitionInfo = function(def) return { spellID = 900 + def } end,
+  }
+  NS.updateSpec(); tab, how = NS.specTab()
+  check(tab == 2 and NS.myGuide() == 'mage/fire' and how == 'talents bought in each tree 8/10/1', 'the talents bought in each tree of the talent set: ' .. tostring(how))
+  -- a talent set in one piece: what was bought is told by the abilities that mark a tree
+  nodes = { [11] = { 1, 2, 3, 4, 5, 6 } }
+  C_Traits.GetConfigInfo = function() return { treeIDs = { 11 } } end
+  C_Traits.GetDefinitionInfo = function(def) return { spellID = def == 6 and 11426 or (900 + def) } end      -- Ice Barrier
+  NS.updateSpec(); tab, how = NS.specTab()
+  check(tab == 3 and NS.myGuide() == 'mage/frost' and how:find('^you have '), 'in a talent set of one tree, the ability at the bottom of a tree: ' .. tostring(how))
+  C_Traits, C_ClassTalents = nil, nil
+  -- neither: an ability only one tree gives
+  IsPlayerSpell = function(id) return id == 12042 end                                                         -- Arcane Power
+  NS.updateSpec(); check(NS.myGuide() == 'mage/arcane', 'without any of that, a spell the player knows')
+  IsPlayerSpell = nil
+  NS.updateSpec(); tab, how = NS.specTab()
+  check(tab == nil and how:find('no talent points') and how:find('no talent set'), 'and with nothing to go by the tree is not known, with the reason')
+  slash('spec'); check(chatHas('Your talents could not be read'), 'which the command says')
+  MOCK.class = 'WARRIOR'; ProblemLootcouncilCharDB.guide = wasGuide; NS.updateSpec()
 end
 
 return'Problem Lootcouncil: ' .. n .. ' checks passed'

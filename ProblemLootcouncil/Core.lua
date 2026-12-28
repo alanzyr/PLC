@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.4.1'              -- the same as in the toc file
+V.VERSION = '0.4.2'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -141,17 +141,35 @@ function V.rankText(key, id)
   return '|c' .. V.TIER_COLOR[tier] .. label .. '|r'
 end
 
--- the guide the player's ranks are read from: chosen with the Spec button, the first of the class until then
-function V.myGuide()
-  local key = ProblemLootcouncilCharDB and ProblemLootcouncilCharDB.guide
-  if key and guideByKey[key] and guideByKey[key].class == V.myClass() then return key end
+-- The guides the player can be in: those of the talent tree the active talents are in (Spec.lua), which is one guide
+-- for every tree but Feral, with its guide for cats and its guide for bears. When the game does not give the talents
+-- out, every guide of the class. The second value says whether the talents were read.
+function V.myGuides()
   local list = V.guidesFor(V.myClass())
+  local tab = V.specTab and V.specTab()
+  if tab then
+    local of = {}
+    for _, g in ipairs(list) do if g.tab == tab then of[#of + 1] = g end end
+    if #of > 0 then return of, true end
+  end
+  return list, false
+end
+
+-- the guide the player's ranks are read from: the one of their talents; where there is more than one to pick from,
+-- the one picked with the Spec button, and the first until then
+function V.myGuide()
+  local list = V.myGuides()
+  local key = ProblemLootcouncilCharDB and ProblemLootcouncilCharDB.guide
+  for _, g in ipairs(list) do if g.key == key then return key end end
   return list[1] and list[1].key
 end
 
+-- the next guide the player can be in; false when the talents leave nothing to pick
 function V.nextGuide()
-  local list, now = V.guidesFor(V.myClass()), V.myGuide()
-  for i, g in ipairs(list) do if g.key == now then ProblemLootcouncilCharDB.guide = list[i % #list + 1].key; return end end
+  local list, now = V.myGuides(), V.myGuide()
+  if #list < 2 then return false end
+  for i, g in ipairs(list) do if g.key == now then ProblemLootcouncilCharDB.guide = list[i % #list + 1].key; return true end end
+  return false
 end
 
 -- every guide of another class that calls the item best in slot, as "Arms Warrior, Fire Mage"
@@ -1183,9 +1201,17 @@ local function command(text)
   elseif verb == 'council' then council(rest)
   elseif verb == 'settings' or verb == 'config' or verb == 'options' then V.settings()
   elseif verb == 'spec' then
-    V.nextGuide()
+    -- what the talents say, and how that was found: the line to send along when the spec is wrong
+    if V.updateSpec then V.updateSpec() end
+    local _, read = V.myGuides()
+    local _, how = V.specTab()
+    local moved = V.nextGuide()
     local g = V.guide(V.myGuide())
-    V.print('Your ranks are now read from the ' .. (g and g.name or '?') .. ' guide. Type /plc spec again for the next one.')
+    if read then
+      V.print('Your talents say ' .. (g and g.name or '?') .. ' (' .. tostring(how) .. ').' .. (moved and ' Type /plc spec again for the other guide of this tree.' or ''))
+    else
+      V.print('Your talents could not be read (' .. tostring(how) .. '). Your ranks are now read from the ' .. (g and g.name or '?') .. ' guide. Type /plc spec again for the next one.')
+    end
     changed()
   elseif verb == 'auto' then
     local choice = rest:lower()

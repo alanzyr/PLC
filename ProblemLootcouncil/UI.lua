@@ -808,9 +808,8 @@ local function buildSettings()
   }
   settings.spec = button(o, 'Spec', 320, function() V.nextGuide(); V.refresh() end)
   settings.spec:SetPoint('TOPLEFT', 12, -196)
-  local specHint = label(o, 'GameFontDisableSmall', 396)
-  specHint:SetPoint('TOPLEFT', 14, -222)
-  specHint:SetText('The Wowhead guide your ranks are read from. Lists read ' .. V.BIS_DATE .. '.')
+  settings.specHint = label(o, 'GameFontDisableSmall', 396)
+  settings.specHint:SetPoint('TOPLEFT', 14, -222)
 
   -- the answer buttons: how many, and what they are called
   local answers = label(o, 'GameFontNormal')
@@ -893,6 +892,9 @@ local function refreshSettings()
   for _, c in ipairs(settings.ticks) do c:SetChecked(c.get()) end
   local g = V.guide(V.myGuide())
   settings.spec:SetText('Ranks from: ' .. (g and g.name or 'none'))
+  local guides, read = V.myGuides()
+  settings.specHint:SetText((read and (#guides > 1 and 'From your talents. Click for the other guide.' or 'Read from your talents.')
+    or 'Talents not read: click to pick your guide.') .. ' Lists read ' .. V.BIS_DATE .. '.')
   local count = ProblemLootcouncilDB.answerCount or 4
   for n, e in ipairs(settings.answers) do
     local own = ProblemLootcouncilDB.answers[n] or ''

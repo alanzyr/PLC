@@ -4,7 +4,7 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.4.1). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
+This is an early version (0.4.2). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
@@ -38,7 +38,7 @@ The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a
 - **The chosen item**: the rank for your own spec, and which specs the item is best in slot for.
 - **Item tooltips**: the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history.
 
-The addon does not read talents. Each player picks the guide their ranks are read from, with the Spec button under the answer buttons or in the settings. Until then it is the first guide of the class.
+The addon reads your active talents and takes the guide of the tree you are in, so nobody has to pick a spec. It reads them again when you change talents. A Feral druid has two guides, cat and bear: the Spec button moves between them. If the game does not give the talents out, the Spec button picks among all guides of the class, as before. `/plc spec` says what was read and how.
 
 The data covers 28 guides, one per spec, with Feral split into cat and bear. It was read on 2026-12-28 and does not update by itself. Two things to know about it:
 
@@ -76,7 +76,7 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Announce awards as a raid warning**
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**
-- **Spec**: the guide this character's ranks are read from.
+- **Spec**: the guide this character's ranks are read from, by its talents.
 - **Pass by yourself on items your class cannot use**: on by default. A druid is not asked about a plate helm or an axe: the addon answers with the last button, the pass, and the item never shows in the list. It only does so when the kind of item is one the class certainly cannot use (armor above its own, shields, relics of another class, weapon kinds it cannot learn, items for other classes), and never for an item a Wowhead guide of the class lists.
 - **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. Add one with "Add a button", and take any of them away with its "Delete". To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
 - **Who has the addon**: in a group, the Settings tab shows the version of everyone next to their name, and "no answer" for whoever has no addon or one older than 0.2.0.
