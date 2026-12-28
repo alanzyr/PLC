@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.4.2'              -- the same as in the toc file
+V.VERSION = '0.4.3'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -1108,22 +1108,56 @@ end
 
 -- ---------------------------------------------------------------- history
 -- the awards, newest first; with a filter only those whose winner or item name holds that text
-function V.historyList(filter)
+-- the awards, newest first: those the search finds (a winner or an item name), of one day (as 2026-12-28) and of
+-- one winner, each when given
+local function dayOf(h) return date('%Y-%m-%d', h.t) end
+function V.historyList(filter, day, player)
   filter = strtrim(filter or ''):lower()
   local list = {}
   for i = #ProblemLootcouncilDB.history, 1, -1 do
     local h = ProblemLootcouncilDB.history[i]
-    local name = getItemInfo(h.item) or ''
-    if filter == '' or h.to:lower():find(filter, 1, true) or name:lower():find(filter, 1, true) then list[#list + 1] = h end
+    if (not day or dayOf(h) == day) and (not player or h.to == player) then
+      local name = getItemInfo(h.item) or ''
+      if filter == '' or h.to:lower():find(filter, 1, true) or name:lower():find(filter, 1, true) then list[#list + 1] = h end
+    end
   end
+  return list
+end
+-- the days something was awarded, newest first: { { day, count } }
+function V.historyDays()
+  local list, at = {}, {}
+  for i = #ProblemLootcouncilDB.history, 1, -1 do
+    local day = dayOf(ProblemLootcouncilDB.history[i])
+    if not at[day] then at[day] = { day, 0 }; list[#list + 1] = at[day] end
+    at[day][2] = at[day][2] + 1
+  end
+  table.sort(list, function(a, b) return a[1] > b[1] end)
+  return list
+end
+-- the winners, of one day when given, by name: { { name, count } }
+function V.historyPlayers(day)
+  local list, at = {}, {}
+  for _, h in ipairs(ProblemLootcouncilDB.history) do
+    if not day or dayOf(h) == day then
+      if not at[h.to] then at[h.to] = { h.to, 0 }; list[#list + 1] = at[h.to] end
+      at[h.to][2] = at[h.to][2] + 1
+    end
+  end
+  table.sort(list, function(a, b) return a[1] < b[1] end)
   return list
 end
 
 -- ---------------------------------------------------------------- export
 -- the whole history as text for a spreadsheet: one award per line, columns separated by tabs
-function V.exportText()
+-- the awards as text, oldest first: all of them, or those of a list (as V.historyList gives it, newest first)
+function V.exportText(list)
   local lines = { table.concat({ 'Date', 'Time', 'Item id', 'Item', 'Winner', 'Answer', 'Spec', 'Wowhead rank' }, '\t') }
-  for _, h in ipairs(ProblemLootcouncilDB.history) do
+  local awards = ProblemLootcouncilDB.history
+  if list then
+    awards = {}
+    for i = #list, 1, -1 do awards[#awards + 1] = list[i] end
+  end
+  for _, h in ipairs(awards) do
     local name = getItemInfo(h.item) or ''
     local g = V.guide(h.guide)
     local spec = g and (g.name .. ' ' .. g.class:sub(1, 1) .. g.class:sub(2):lower()) or ''

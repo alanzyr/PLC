@@ -2,7 +2,8 @@
 --   Session:  the items on the left; on the right the chosen item with the answer buttons and, for council members,
 --             the answers of the raid with votes and the award. Without a session: the items to hand out and
 --             the awarded items that wait for a trade.
---   History:  every award, with a search; the same tab shows the history as text to copy.
+--   History:  every award, with a search and a list of days and of winners to narrow it down; the same tab shows
+--             what is listed as text to copy.
 --   Settings: loot detection, chat, tooltips, minimap button and spec on the left, the council on the right.
 -- Nothing opens a second window, and a tab does not change the size of the window: it replaces what is shown.
 local _, V = ...
@@ -26,6 +27,8 @@ local shownItem, offset, itemOffset, sessionId = 1, 0, 0, nil
 -- loot list alone to everyone else.
 local view, lootOffset = 'council', 0
 local hOffset, hFilter, exporting = 0, '', false
+local hDay, hPlayer, dayOffset, playerOffset = nil, nil, 0, 0     -- the day and the winner the history is narrowed to
+local PICK_ROWS = 21                            -- days, and winners, shown at once
 local stageOffset, owedOffset = 0, 0
 
 -- ---------------------------------------------------------------- parts
@@ -595,7 +598,7 @@ local function refreshStage()
   session.owed.title:SetText('Awarded, to trade (' .. #owed .. ')')
   session.owed.empty:SetShown(#owed == 0)
   session.owed.more:SetText(#owed > OWED_ROWS and ('Items ' .. (owedOffset + 1) .. '-' .. (owedOffset + OWED_ROWS) .. ' of ' .. #owed .. '. Scroll for more.')
-    or (#owed > 0 and 'Goes into the trade window by itself when you trade with the winner.' or ''))
+    or (#owed > 0 and 'The addon puts these in the trade window when you trade with the winner.' or ''))
   if not may then return end
   local list = V.pending
   stageOffset = math.max(0, math.min(stageOffset, #list - STAGE_ROWS))
@@ -670,7 +673,50 @@ end
 
 -- ---------------------------------------------------------------- the history tab
 local historyRows = {}
-local HCOLS = { { 'Date', 100 }, { 'Item', 340 }, { 'Winner', 150 }, { 'Answer', 130 }, { 'Spec', 170 }, { 'Wowhead', 180 } }
+local HCOLS = { { 'Date', 86 }, { 'Item', 290 }, { 'Winner', 130 }, { 'Answer', 110 }, { 'Spec', 110 }, { 'Wowhead', 110 } }
+local dayRows, playerRows = {}, {}
+
+-- a list to pick one line from: the first line stands for all of them
+local function pickList(parent, name, title, x, w, rows, onPick, onWheel)
+  local b = box(parent, name, title)
+  b:SetPoint('TOPLEFT', x, -34)
+  b:SetPoint('BOTTOMLEFT', x, 42)
+  b:SetWidth(w)
+  b:EnableMouseWheel(true)
+  b:SetScript('OnMouseWheel', function(_, delta) onWheel(delta); V.refresh() end)
+  for i = 1, PICK_ROWS do
+    local r = CreateFrame('Button', name .. 'Row' .. i, b)
+    r:SetSize(w - 12, 20)
+    r:SetPoint('TOPLEFT', 6, -28 - (i - 1) * 21)
+    r.chosen = fill(r, GOLD[1], GOLD[2], GOLD[3], 0.13)
+    r.chosen:SetAllPoints(r)
+    r.bar = fill(r, GOLD[1], GOLD[2], GOLD[3], 1, 'ARTWORK')
+    r.bar:SetPoint('TOPLEFT', 0, 0); r.bar:SetPoint('BOTTOMLEFT', 0, 0); r.bar:SetWidth(2)
+    glow(r, 0.07)
+    r.name = label(r, 'GameFontHighlightSmall', w - 54); r.name:SetPoint('LEFT', 8, 0)
+    r.count = label(r, 'GameFontDisableSmall', 30); r.count:SetPoint('RIGHT', -6, 0); r.count:SetJustifyH('RIGHT')
+    r:SetScript('OnClick', function(self) onPick(self.value); V.refresh() end)
+    rows[i] = r
+  end
+  return b
+end
+-- fill such a list: all = the text of its first line, list = { { value, count } }, chosen = the value picked (nil = all)
+local function fillPick(rows, all, total, list, chosen, offset)
+  for i = 1, PICK_ROWS do
+    local r, idx = rows[i], i + offset
+    local e = idx > 1 and list[idx - 1]
+    if idx == 1 then
+      r.value = nil
+      r.name:SetText(all); r.count:SetText(tostring(total))
+    elseif e then
+      r.value = e[1]
+      r.name:SetText(e[1]); r.count:SetText(tostring(e[2]))
+    end
+    local on = (idx == 1 and chosen == nil) or (e and e[1] == chosen) or false
+    r.chosen:SetShown(on); r.bar:SetShown(on)
+    r:SetShown(idx == 1 or e ~= nil)
+  end
+end
 
 local function buildHistory()
   history = panel('ProblemLootcouncilHistory')
@@ -682,13 +728,27 @@ local function buildHistory()
   history.search:SetScript('OnTextChanged', function(self) hFilter = self:GetText() or ''; hOffset = 0; V.refresh() end)
   history.count = label(history, 'GameFontHighlight', 400)
   history.count:SetPoint('LEFT', history.search, 'RIGHT', 14, 0)
+  history.all = button(history, 'Show all', 90, function()
+    hDay, hPlayer, hOffset, dayOffset, playerOffset = nil, nil, 0, 0, 0
+    history.search:SetText(''); hFilter = ''
+    V.refresh()
+  end)
+  history.all:SetPoint('TOPRIGHT', -12, -6)
+
+  -- narrow the list down: to one day, and to one winner
+  history.days = pickList(history, 'ProblemLootcouncilHistoryDays', 'Date', 10, 150, dayRows,
+    function(day) hDay, hPlayer, hOffset, playerOffset = day, nil, 0, 0 end,
+    function(delta) dayOffset = math.max(0, dayOffset - delta) end)
+  history.players = pickList(history, 'ProblemLootcouncilHistoryPlayers', 'Player', 166, 196, playerRows,
+    function(player) hPlayer, hOffset = player, 0 end,
+    function(delta) playerOffset = math.max(0, playerOffset - delta) end)
 
   history.list = box(history)
-  history.list:SetPoint('TOPLEFT', 10, -34)
+  history.list:SetPoint('TOPLEFT', 368, -34)
   history.list:SetPoint('BOTTOMRIGHT', -10, 42)
   columns(history.list, HCOLS, 14, -10)
   for i = 1, HROWS do
-    local r = tableRow(history.list, i, HCOLS, 1200, 20, 10, -30)
+    local r = tableRow(history.list, i, HCOLS, 842, 20, 10, -30)
     r.cells[2]:ClearAllPoints()
     r.cells[2]:SetPoint('LEFT', 4 + HCOLS[1][2] + 22, 0)
     r.cells[2]:SetWidth(HCOLS[2][2] - 28)
@@ -703,9 +763,9 @@ local function buildHistory()
 
   -- the same awards as text to copy, in place of the list
   export = box(history, 'ProblemLootcouncilExport')
-  export:SetPoint('TOPLEFT', 10, -34)
+  export:SetPoint('TOPLEFT', 368, -34)
   export:SetPoint('BOTTOMRIGHT', -10, 42)
-  export.hint = label(export, 'GameFontHighlight', 1000)
+  export.hint = label(export, 'GameFontHighlight', 820)
   export.hint:SetPoint('TOPLEFT', 14, -10)
   local scroll = CreateFrame('ScrollFrame', 'ProblemLootcouncilExportScroll', export, 'UIPanelScrollFrameTemplate')
   scroll:SetPoint('TOPLEFT', 12, -32)
@@ -713,7 +773,7 @@ local function buildHistory()
   export.box = CreateFrame('EditBox', 'ProblemLootcouncilExportBox', scroll)
   export.box:SetMultiLine(true)
   export.box:SetFontObject(ChatFontNormal)
-  export.box:SetWidth(1150)
+  export.box:SetWidth(800)
   export.box:SetAutoFocus(false)
   export.box:SetScript('OnEscapePressed', function(self) self:ClearFocus(); exporting = false; V.refresh() end)
   scroll:SetScrollChild(export.box)
@@ -732,16 +792,35 @@ local function refreshHistory()
   history.toggle:SetText(exporting and 'Back to the list' or 'Export as text')
   history.list:SetShown(not exporting)
   export:SetShown(exporting)
+  -- a day or a winner that is no longer in the history (it was emptied) stands for nothing
+  local days = V.historyDays()
+  local known = false
+  for _, d in ipairs(days) do if d[1] == hDay then known = true end end
+  if not known then hDay = nil end
+  local players = V.historyPlayers(hDay)
+  known = false
+  for _, p in ipairs(players) do if p[1] == hPlayer then known = true end end
+  if not known then hPlayer = nil end
+  dayOffset = math.max(0, math.min(dayOffset, #days + 1 - PICK_ROWS))
+  playerOffset = math.max(0, math.min(playerOffset, #players + 1 - PICK_ROWS))
+  local ofDay = 0
+  for _, p in ipairs(players) do ofDay = ofDay + p[2] end
+  fillPick(dayRows, 'All dates', all, days, hDay, dayOffset)
+  fillPick(playerRows, 'All players', ofDay, players, hPlayer, playerOffset)
+  local narrowed = hDay ~= nil or hPlayer ~= nil or strtrim(hFilter) ~= ''
+  history.all:SetShown(narrowed)
   if exporting then
+    -- the text is what the list shows: narrowed down like it
+    local shown = V.historyList(hFilter, hDay, hPlayer)
     export.hint:SetText(all == 0 and 'Nothing has been awarded yet.'
-      or (all .. (all == 1 and ' award' or ' awards') .. '. Press Ctrl+C to copy, then paste into a spreadsheet. Columns are separated by tabs.'))
-    local text = V.exportText()
+      or (#shown .. (#shown == 1 and ' award' or ' awards') .. '. Press Ctrl+C to copy, then paste into a spreadsheet. Columns are separated by tabs.'))
+    local text = V.exportText(narrowed and shown or nil)
     if export.box:GetText() ~= text then export.box:SetText(text) end
     history.count:SetText('')
     history.more:SetText('')
     return
   end
-  local list = V.historyList(hFilter)
+  local list = V.historyList(hFilter, hDay, hPlayer)
   hOffset = math.max(0, math.min(hOffset, #list - HROWS))
   for i = 1, HROWS do
     local h, r = list[i + hOffset], historyRows[i]
@@ -798,7 +877,7 @@ local function buildSettings()
   settings.auto:SetPoint('TOPLEFT', 12, -34)
   local autoHint = label(o, 'GameFontDisableSmall', 396)
   autoHint:SetPoint('TOPLEFT', 14, -60)
-  autoHint:SetText('In a raid, as leader or master looter. Sent only by Start session.')
+  autoHint:SetText('When you loot in a raid as leader or master looter.')
   settings.ticks = {
     tick(o, 'ProblemLootcouncilSettingsAnnounce', -84, 'Announce awards as a raid warning', function() return ProblemLootcouncilDB.announce end, function(v) ProblemLootcouncilDB.announce = v end),
     tick(o, 'ProblemLootcouncilSettingsTooltip', -110, 'Wowhead ranks and earlier awards in item tooltips', function() return ProblemLootcouncilDB.tooltip ~= false end, function(v) ProblemLootcouncilDB.tooltip = v end),

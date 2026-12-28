@@ -4,13 +4,13 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.4.2). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
+This is an early version (0.4.3). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
 1. The group leader or master looter loots the bosses. The epic items go on a list, **Items to hand out**, and nothing is sent to the raid yet. When it is time, after a boss or after the whole raid, the leader presses **Start session** and the raid gets all of them at once.
 2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
-3. Council members, the leader among them, get the **Council view** in the same window instead, and go to the loot list with **Answer on the loot** to give their own answers: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
+3. Council members, the leader among them, get the **Council view** in the same window. It has the items on the left and the answers on the chosen item, sorted by answer and then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item, and gives their own answers on the loot list, which **Answer on the loot** opens.
 4. The leader clicks **Award**. The award is announced as a raid warning (in a party: in party chat) and kept in the history.
 
 Loot that comes during a session waits on the list too; the leader adds it with **Add to the session**. The leader ends the session with **End session** or `/plc end`.
@@ -34,16 +34,13 @@ Next to the list is **Awarded, to trade**: what you awarded and have not traded 
 
 The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a guide lists without a rank shows as Listed. They appear in three places:
 
-- **The answers the council sees**: the rank of the item for each candidate's own spec. The column **BiS in slot** names the item Wowhead calls best in that slot for the candidate's spec, or says "This item" when it is the one being awarded.
-- **The chosen item**: the rank for your own spec, and which specs the item is best in slot for.
-- **Item tooltips**: the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history.
+- The answers the council sees have the rank of the item for each candidate's own spec. The column **BiS in slot** names the item Wowhead calls best in that slot for the candidate's spec, or says "This item" when it is the one being awarded.
+- The chosen item has the rank for your own spec, and the specs the item is best in slot for.
+- Item tooltips have the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history.
 
 The addon reads your active talents and takes the guide of the tree you are in, so nobody has to pick a spec. It reads them again when you change talents. A Feral druid has two guides, cat and bear: the Spec button moves between them. If the game does not give the talents out, the Spec button picks among all guides of the class, as before. `/plc spec` says what was read and how.
 
-The data covers 28 guides, one per spec, with Feral split into cat and bear. It was read on 2026-12-28 and does not update by itself. Two things to know about it:
-
-- The Warlock and Balance Druid guides do not name a phase.
-- Some Warlock ranks are cut short, because Wowhead puts several lines in one cell there.
+The data covers 28 guides, one per spec, with Feral split into cat and bear. It was read on 2026-12-28 and does not update by itself. The Warlock and Balance Druid guides do not name a phase, and some Warlock ranks are cut short, because Wowhead puts several lines in one cell there.
 
 ## One window
 
@@ -63,10 +60,11 @@ The council is a list of character names saved by the leader. On the Settings ta
 
 `/plc test` opens a test session with the loot of one raid boss picked at random from The Barrow Deeps, Hyjal Summit and Onyxia's Lair. A made-up raid of 28 players, one for every spec, answers by what Wowhead says of each item for their spec, and two of them vote as council members. The window marks the session as a test, awards are not said in chat, and nothing of it is kept in the history.
 
-- **Alone**: you answer, vote and award as the leader. Nothing is sent to anyone, and the test ends the moment you are in a group.
-- **In a group**: the leader or master looter starts it, and everyone in the group with the addon gets the same test session. They answer for real next to the made-up raiders, so you can try the addon together before a raid.
+Alone, you answer, vote and award as the leader. Nothing is sent to anyone, and the test ends the moment you are in a group.
 
-A test is a session of its own kind. A real session never takes over its made-up raiders, answers or votes: loot or `/plc start` during a test opens a clean session, and a test cannot start while a real session is open.
+In a group, the leader or master looter starts it, and everyone in the group with the addon gets the same test session. They answer for real next to the made-up raiders, so you can try the addon together before a raid.
+
+A test stays apart from real sessions. Loot or `/plc start` during a test opens a clean session without the made-up raiders and their answers and votes, and a test cannot start while a real session is open.
 
 ## Settings
 
@@ -79,9 +77,8 @@ The Settings tab: `/plc settings`, or right-click the minimap button.
 - **Spec**: the guide this character's ranks are read from, by its talents.
 - **Pass by yourself on items your class cannot use**: on by default. A druid is not asked about a plate helm or an axe: the addon answers with the last button, the pass, and the item never shows in the list. It only does so when the kind of item is one the class certainly cannot use (armor above its own, shields, relics of another class, weapon kinds it cannot learn, items for other classes), and never for an item a Wowhead guide of the class lists.
 - **Answer buttons**: two to six buttons, each with a name of your own of up to 16 characters. Add one with "Add a button", and take any of them away with its "Delete". To begin with they are Mainspec, Minor upgrade, Offspec and Pass. Everyone in a session you open gets your buttons. The first counts as the main answer in the loot count, and the last is a pass.
-- **Who has the addon**: in a group, the Settings tab shows the version of everyone next to their name, and "no answer" for whoever has no addon or one older than 0.2.0.
+- **Check who has the addon**: in a group, the Settings tab shows the version of everyone next to their name, and "no answer" for whoever has no addon or one older than 0.2.0.
 - **Council**: tick the members of your raid or party, or add and remove a name by hand.
-- **Export history**
 
 Drag the minimap button to move it.
 
@@ -97,28 +94,28 @@ Drag the minimap button to move it.
 | `/plc end` | Close the session |
 | `/plc show` | Open the window on the session |
 | `/plc settings` | The settings tab |
-| `/plc auto epic`, `auto rare`, `auto off` | Which loot opens a session by itself |
+| `/plc auto epic`, `auto rare`, `auto off` | Which loot goes on the list when you loot in a raid as leader |
 | `/plc council add Name`, `council remove Name`, `council list` | The saved council |
-| `/plc spec` | Move to the next guide of your class |
+| `/plc spec` | What your talents say, and the guide your ranks are read from |
 | `/plc announce` | Announce awards as a raid warning, on or off |
 | `/plc minimap` | Show or hide the minimap button |
-| `/plc history` | The history tab: every award, with a search on player or item |
+| `/plc history` | The history tab: every award, by date, player or item |
 | `/plc export` | Every award as text to copy into a spreadsheet |
 | `/plc test` | A test session with a made-up raid and the loot of a raid boss, alone or with your group |
 
 ## History and export
 
-`/plc history` opens the History tab: every award this player has seen, newest first, with the date, item, winner, answer, spec and Wowhead rank. Type in the search box to see only one player or one item. Awards of a test session are not kept.
+`/plc history` opens the History tab: every award this player has seen, newest first, with the date, item, winner, answer, spec and Wowhead rank. On the left are two lists to narrow it down: **Date**, every day something was awarded, and **Player**, every winner, each with the number of awards. Click a day to see that raid, and a player to see what they got; the two work together, and so does the search box, which takes a player or an item. **Show all** takes the narrowing away. Awards of a test session are not kept.
 
-The button **Export as text** on that tab, or `/plc export`, shows the whole history as selected text in place of the list. Press Ctrl+C and paste it into a spreadsheet. There is one award per line, with the columns separated by tabs: date, time, item id, item, winner, answer, spec and Wowhead rank.
+The button **Export as text** on that tab, or `/plc export`, shows the history as selected text in place of the list: all of it, or what the list is narrowed down to. Press Ctrl+C and paste it into a spreadsheet. There is one award per line, with the columns separated by tabs: date, time, item id, item, winner, answer, spec and Wowhead rank.
 
 ## What it does not do
 
 - It does not share the history. Each player keeps the awards they were present for, so the count of earlier awards is only complete for someone who was at every raid.
-- It does not hand out the item. The leader still gives it to the winner with the game's own loot window or a trade.
+- It does not take items from the corpse or accept a trade. The leader gives the item to the winner with the game's own loot window or a trade.
 - It does not see players without the addon. They cannot answer.
 - It does not keep a session across a reload or a disconnect.
-- The window shows 14 candidates and 11 items at a time. Scroll for the rest.
+- The window shows 13 candidates and 11 items at a time. Scroll for the rest.
 
 ## Install
 

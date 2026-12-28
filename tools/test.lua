@@ -647,7 +647,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.2', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.3', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -655,7 +655,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.4.2' and memberLabel('Tester'):find('0%.4%.2'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.4.3' and memberLabel('Tester'):find('0%.4%.3'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.3^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.3') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -716,7 +716,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.4%.2%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.4%.3%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -1052,6 +1052,46 @@ do
   check(tab == nil and how:find('no talent points') and how:find('no talent set'), 'and with nothing to go by the tree is not known, with the reason')
   slash('spec'); check(chatHas('Your talents could not be read'), 'which the command says')
   MOCK.class = 'WARRIOR'; ProblemLootcouncilCharDB.guide = wasGuide; NS.updateSpec()
+end
+
+-- the history narrowed down to a day and to a winner
+do
+  local was = ProblemLootcouncilDB.history
+  local d1, d2 = os.time({ year = 2026, month = 12, day = 20, hour = 21 }), os.time({ year = 2026, month = 12, day = 27, hour = 21 })
+  ProblemLootcouncilDB.history = {
+    { t = d1, item = 1, to = 'Bob', resp = 1 }, { t = d1 + 60, item = 2, to = 'Cara', resp = 2 }, { t = d1 + 120, item = 3, to = 'Bob', resp = 1 },
+    { t = d2, item = 4, to = 'Cara', resp = 1 }, { t = d2 + 60, item = 5, to = 'Dan', resp = 3 },
+  }
+  local days = NS.historyDays()
+  check(#days == 2 and days[1][1] == '2026-12-27' and days[1][2] == 2 and days[2][1] == '2026-12-20' and days[2][2] == 3, 'the days something was awarded, newest first, with how much')
+  local players = NS.historyPlayers()
+  check(#players == 3 and players[1][1] == 'Bob' and players[1][2] == 2 and players[2][1] == 'Cara' and players[2][2] == 2 and players[3][1] == 'Dan', 'the winners by name, with how much')
+  check(#NS.historyPlayers('2026-12-27') == 2 and NS.historyPlayers('2026-12-27')[1][1] == 'Cara', 'and those of one day')
+  check(#NS.historyList('', '2026-12-20') == 3 and #NS.historyList('', nil, 'Cara') == 2 and #NS.historyList('', '2026-12-20', 'Cara') == 1 and #NS.historyList('bob', '2026-12-27') == 0, 'the list by day, by winner, by both, and with the search on top')
+  local rows = {}
+  for line in NS.exportText(NS.historyList('', '2026-12-20', 'Bob')):gmatch('[^\n]+') do rows[#rows + 1] = line end
+  check(#rows == 3 and rows[2]:find('\t1\t') and rows[3]:find('\t3\t'), 'the text to copy can be that of such a list, oldest first')
+
+  slash('history'); if not vis(ProblemLootcouncilHistory) then slash('history') end
+  local function row(prefix, text) for i = 1, 21 do local r = _G[prefix .. 'Row' .. i]; if r:IsShown() and r.name:GetText() == text then return r end end end
+  local function pick(prefix, text) local r = row(prefix, text); r.scripts.OnClick(r) end
+  local D, P = 'ProblemLootcouncilHistoryDays', 'ProblemLootcouncilHistoryPlayers'
+  check(row(D, 'All dates') and row(D, 'All dates').count:GetText() == '5' and row(D, '2026-12-27') and row(D, '2026-12-20') and row(P, 'Dan'), 'the tab lists the days and the winners')
+  check(MOCK.findLike('FontString', '^5 awards$') ~= nil and not MOCK.find('Button', 'Show all'):IsShown(), 'and all awards to begin with')
+  pick(D, '2026-12-20')
+  check(MOCK.findLike('FontString', '^3 of 5 awards$') ~= nil and row(P, 'Dan') == nil and row(P, 'All players').count:GetText() == '3' and MOCK.find('Button', 'Show all'):IsShown(), 'a click on a day shows that day, and its winners')
+  pick(P, 'Bob')
+  check(MOCK.findLike('FontString', '^2 of 5 awards$') ~= nil, 'a click on a winner shows what they got that day')
+  MOCK.click('Export as text')
+  check(MOCK.findLike('FontString', '^2 awards%. Press Ctrl%+C') ~= nil and select(2, ProblemLootcouncilExportBox:GetText():gsub('\n', '')) == 2, 'the text to copy follows what is listed')
+  MOCK.click('Back to the list')
+  pick(D, '2026-12-27')
+  check(MOCK.findLike('FontString', '^2 of 5 awards$') ~= nil and row(P, 'Bob') == nil, 'another day starts with all its winners')
+  MOCK.click('Show all')
+  check(MOCK.findLike('FontString', '^5 awards$') ~= nil and row(P, 'Bob') ~= nil and not MOCK.find('Button', 'Show all'):IsShown(), 'Show all takes every narrowing away')
+  pick(P, 'Dan'); ProblemLootcouncilDB.history = was; NS.refresh()
+  check(not MOCK.find('Button', 'Show all'):IsShown(), 'a winner who is no longer in the history narrows nothing')
+  slash('history')
 end
 
 return'Problem Lootcouncil: ' .. n .. ' checks passed'

@@ -97,7 +97,7 @@ function SCENE.loot()
 end
 function SCENE.history()
   for i = 1, 24 do
-    ProblemLootcouncilDB.history[i] = { t = time() - i * 3600, item = loot[i * 2], to = 'Raider' .. i, resp = (i % 3) + 1, as = NS.answerName((i % 3) + 1), guide = 'warrior/arms', rank = 'BiS' }
+    ProblemLootcouncilDB.history[i] = { t = time() - math.floor(i / 9) * 7 * 86400 - i * 240, item = loot[i * 2], to = ({ 'Bob', 'Cara', 'Dan', 'Aldrea', 'Garrow', 'Lystra', 'Oswin' })[i % 7 + 1], resp = (i % 3) + 1, as = NS.answerName((i % 3) + 1), guide = 'warrior/arms', rank = 'BiS' }
   end
   slash('history')
 end
