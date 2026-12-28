@@ -4,27 +4,31 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.2.0). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
+This is an early version (0.4.0). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
-1. The group leader or master looter loots a boss. A session opens by itself with the epic items. It can also be opened by hand, see "Handing out items by hand" below.
+1. The group leader or master looter loots the bosses. The epic items go on a list, **Items to hand out**, and nothing is sent to the raid yet. When it is time, after a boss or after the whole raid, the leader presses **Start session** and the raid gets all of them at once.
 2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
 3. Council members, the leader among them, get the **Council view** in the same window instead, and go to the loot list with **Answer on the loot** to give their own answers: the items on the left and the answers on the chosen item, best first: by answer, then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item.
 4. The leader clicks **Award**. The award is announced as a raid warning (in a party: in party chat) and kept in the history.
 
-More loot during the session is added to it. The leader ends it with **End session** or `/plc end`.
+Loot that comes during a session waits on the list too; the leader adds it with **Add to the session**. The leader ends the session with **End session** or `/plc end`.
 
-## Handing out items by hand
+## The list of items to hand out
 
-Without a session, the Session tab of the leader or master looter has a list, **Items to hand out**. Put the items on it, take off what got there by mistake, and press **Start session**: the raid gets all of them at once. There are four ways to put an item on the list:
+Without a session, the Session tab of the leader or master looter shows the list, **Items to hand out**. Loot goes on it by itself. Take off what is not to be handed out, and press **Start session**. There are four ways to put an item on the list by hand:
 
 - Drag it from your bags and drop it on the window.
 - Alt-click it in your bags or in the loot window, while the Session tab is open.
 - Click in the field, shift-click the items (or type their item ids) and press Enter.
 - **Add the raid loot in my bags** (or `/plc bags`) takes every item in your bags that drops in a raid and can still be traded: the game lets raid loot be traded for a few hours to the players who were there, and says so in the item's tooltip. Raid gear of your own has no such line and is left out. The list shows the time left on each item, as it was when you added it.
 
-With a session of yours open there is no list: a dropped or alt-clicked item, and `/plc bags`, go straight into the session.
+With a session of yours open, an item you add by hand (dropped, alt-clicked, or `/plc bags`) goes straight into the session.
+
+## Trading the awards
+
+Next to the list is **Awarded, to trade**: what you awarded and have not traded yet. When a trade opens with a winner, whoever opened it, the addon puts their items into the trade window, up to the six the window holds. It never accepts a trade: check it and accept it yourself. An item leaves the list when the trade went through, or with its **Traded** button. Only the one who awarded has the list, so the one who opens the session should be the one who carries the loot.
 
 ## Wowhead ranks
 
@@ -69,7 +73,7 @@ A test is a session of its own kind. A real session never takes over its made-up
 
 The Settings tab: `/plc settings`, or right-click the minimap button.
 
-- **Looting opens a session**: never, rare and better, or epic and better.
+- **Loot goes on the list**: never, rare and better, or epic and better. This is what looting puts on the list of items to hand out.
 - **Announce awards as a raid warning**
 - **Wowhead ranks and earlier awards in item tooltips**
 - **Minimap button**

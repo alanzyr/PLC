@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.3.3'              -- the same as in the toc file
+V.VERSION = '0.4.0'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -487,6 +487,11 @@ function H.AWARD(from, sid, idx, name)
     ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, as = a.resp and V.answerName(a.resp), guide = a.guide, rank = label }
   end
   V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
+  -- whoever awards holds the loot: the item waits for a trade with its winner
+  if from == V.me() and name ~= V.me() and not V.session.test then
+    local owed = ProblemLootcouncilDB.owed
+    owed[#owed + 1] = { item = item.id, to = name, t = time() }
+  end
   if from == V.me() and ProblemLootcouncilDB.announce and V.channel() and not V.session.test then
     -- a raid warning in a raid, where the leader may send one; party chat in a party
     SendChatMessage('Problem Lootcouncil: ' .. link .. ' goes to ' .. name .. ' (' .. how .. ').', IsInRaid() and 'RAID_WARNING' or V.channel())
@@ -553,8 +558,9 @@ end
 
 -- ---------------------------------------------------------------- items put aside by hand
 -- Whoever may open a session collects the items first and opens it with all of them at once: V.pending holds their
--- ids in the order they were put aside, and the same item can be there twice (two of it can drop). With a session
--- of this player open there is nothing to collect: an item goes straight into the session.
+-- ids in the order they were put aside, and the same item can be there twice (two of it can drop). Loot goes there
+-- by itself (V.lootOpened). With a session of this player open, an item added by hand goes straight into the
+-- session; loot still waits on the list.
 V.pending = {}
 
 -- may this player hand out items now: whoever opened the open session, or without one the leader or master looter
@@ -881,9 +887,10 @@ function V.testSession()
 end
 
 -- ---------------------------------------------------------------- loot
--- The leader or master looter opens a corpse or chest in a group: its items of the chosen quality go into a
--- session, a new one or the one this player already leads. Each dropped item is taken once, however often the
--- loot window is opened again.
+-- The leader or master looter opens a corpse or chest in a group: its items of the chosen quality are put aside, on
+-- the list of items to hand out. Nothing is sent to the raid: that takes Start session, or with a session of this
+-- player open, the button that adds what was put aside. Each dropped item is taken once, however often the loot
+-- window is opened again.
 V.AUTO = { off = 0, rare = 3, epic = 4 }
 local taken = {}
 function V.lootOpened()
@@ -901,7 +908,147 @@ function V.lootOpened()
       if not taken[key] then taken[key] = true; list[#list + 1] = id end
     end
   end
-  if #list > 0 then V.add(list) end
+  if #list == 0 then return end
+  for _, id in ipairs(list) do
+    V.pending[#V.pending + 1] = id
+    V.item(id)
+  end
+  V.print(#list .. (#list == 1 and ' item' or ' items') .. ' from the loot put aside, ' .. #V.pending .. ' on the list. Nothing is sent until you press '
+    .. ((V.session and not V.session.test) and 'Add to the session.' or 'Start session.'))
+  changed()
+end
+
+-- ---------------------------------------------------------------- trade
+-- An awarded item goes into the trade window by itself when a trade with its winner opens, whoever opened the trade.
+-- The trade is never accepted here. ProblemLootcouncilDB.owed = { { item, to, t } }: what this player awarded and
+-- has not traded yet. An entry leaves the list when the trade went through, or by hand.
+-- (The game calls used here are the ones the XNRT addon uses on Forever for the same thing.)
+local trade                                     -- the open trade: { partner, placed = { entry }, used = { 'bag:slot' }, before = { [id] = count } }
+local function itemCount(id)
+  local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+  local ok, n = pcall(count, id)
+  return ok and type(n) == 'number' and n or 0
+end
+-- a bag slot that holds the item: one that is tonight's loot (it can still be traded) before any other
+local function bagSlotOf(id, used)
+  local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local idAt = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+  if not slots or not idAt then return nil end
+  local otherBag, otherSlot
+  for bag = 0, NUM_BAG_SLOTS or 4 do
+    for slot = 1, slots(bag) or 0 do
+      if idAt(bag, slot) == id and not used[bag .. ':' .. slot] then
+        if V.tradeTime(bag, slot) then return bag, slot end
+        if not otherBag then otherBag, otherSlot = bag, slot end
+      end
+    end
+  end
+  return otherBag, otherSlot
+end
+local function tradeShown() return TradeFrame ~= nil and TradeFrame:IsShown() == true end
+
+function V.owedTo(name)
+  local list = {}
+  for _, o in ipairs(ProblemLootcouncilDB.owed) do if o.to == name then list[#list + 1] = o end end
+  return list
+end
+function V.forgetOwed(i)
+  if ProblemLootcouncilDB.owed[i] then table.remove(ProblemLootcouncilDB.owed, i); changed() end
+end
+local function settle(entry)
+  local owed = ProblemLootcouncilDB.owed
+  for i, o in ipairs(owed) do
+    if o == entry then
+      table.remove(owed, i)
+      local _, link = V.item(o.item)
+      V.print(link .. ' is traded to ' .. o.to .. '.')
+      return
+    end
+  end
+end
+
+-- put what the trade partner was awarded into the trade window, as far as its six places go
+function V.placeOwed()
+  if not trade or not tradeShown() or not ClickTradeButton or not GetTradePlayerItemLink then return end
+  local pickup = (C_Container and C_Container.PickupContainerItem) or PickupContainerItem
+  if not pickup then return end
+  local missing = {}
+  for _, o in ipairs(V.owedTo(trade.partner)) do
+    local done = false
+    for _, p in ipairs(trade.placed) do if p == o then done = true end end
+    if not done then
+      local free
+      for s = 1, 6 do if not trade.taken[s] and GetTradePlayerItemLink(s) == nil then free = s; break end end
+      if not free then break end
+      local bag, slot = bagSlotOf(o.item, trade.used)
+      if bag then
+        trade.before[o.item] = trade.before[o.item] or itemCount(o.item)
+        if ClearCursor then ClearCursor() end
+        pcall(pickup, bag, slot)
+        pcall(ClickTradeButton, free)
+        trade.taken[free] = true
+        trade.used[bag .. ':' .. slot] = true
+        trade.placed[#trade.placed + 1] = o
+      else
+        local _, link = V.item(o.item)
+        missing[#missing + 1] = link
+      end
+    end
+  end
+  if #trade.placed > 0 and not trade.told then
+    trade.told = true
+    V.print(#trade.placed .. (#trade.placed == 1 and ' item' or ' items') .. ' awarded to ' .. trade.partner .. ' put in the trade. Check and accept it yourself.')
+  end
+  if #missing > 0 then V.print('Awarded to ' .. trade.partner .. ' but not in your bags: ' .. table.concat(missing, ', ') .. '.') end
+end
+
+function V.tradeShow()
+  local partner = unitName('NPC')
+  trade = { partner = partner, placed = {}, used = {}, before = {}, taken = {} }
+  if not partner or #V.owedTo(partner) == 0 then return end
+  if C_Timer and C_Timer.After then C_Timer.After(0.3, V.placeOwed) else V.placeOwed() end
+end
+-- what is on this player's side when the trade is accepted: only that much was handed over
+function V.tradeAccept(accepted)
+  if not trade or accepted ~= 1 or not GetTradePlayerItemLink then return end
+  trade.inTrade = {}
+  for s = 1, 6 do
+    local link = GetTradePlayerItemLink(s)
+    local id = type(link) == 'string' and tonumber(link:match('item:(%d+)'))
+    if id then trade.inTrade[id] = (trade.inTrade[id] or 0) + 1 end
+  end
+end
+-- the placed items are traded, at most left[id] of each item
+local function settlePlaced(t, left)
+  for _, o in ipairs(t.placed) do
+    local n = left[o.item]
+    if n == nil or n > 0 then
+      if n then left[o.item] = n - 1 end
+      settle(o)
+    end
+  end
+  t.finished = true
+  changed()
+end
+function V.tradeComplete()
+  local t = trade
+  if not t or t.finished then return end
+  local left = {}
+  if t.inTrade then for _, o in ipairs(t.placed) do left[o.item] = t.inTrade[o.item] or 0 end end
+  settlePlaced(t, left)
+end
+-- the game's "Trade complete." comes after this; where it cannot be read, the bags tell what left them
+function V.tradeClosed()
+  local t = trade
+  if not t or t.closed then return end
+  t.closed = true
+  local function byBags()
+    if t.finished then return end
+    local left = {}
+    for _, o in ipairs(t.placed) do left[o.item] = (t.before[o.item] or 0) - itemCount(o.item) end
+    settlePlaced(t, left)
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(1.5, byBags) else byBags() end
 end
 
 -- ---------------------------------------------------------------- tooltips
@@ -972,7 +1119,7 @@ local function help()
   V.print('/plc start [items] - open a session (shift-click the items), or without items: with what you put aside in the window')
   V.print('/plc add [items] - add items to the session')
   V.print('/plc bags - put the raid loot in your bags aside, or into the session you have open')
-  V.print('/plc auto epic, auto rare, auto off - open a session by itself when you loot as leader')
+  V.print('/plc auto epic, auto rare, auto off - what goes on the list of items to hand out when you loot as leader')
   V.print('/plc end - close the session')
   V.print('/plc show - open the window on the session')
   V.print('/plc settings - the settings tab')
@@ -1043,7 +1190,7 @@ local function command(text)
     local choice = rest:lower()
     if V.AUTO[choice] then ProblemLootcouncilDB.auto = choice; changed() end
     local now = ProblemLootcouncilDB.auto
-    V.print(now == 'off' and 'Looting does not open a session.' or ('Looting as leader or master looter opens a session for items of ' .. now .. ' quality and better.'))
+    V.print(now == 'off' and 'Looting puts nothing on the list.' or ('Looting as leader or master looter puts items of ' .. now .. ' quality and better on the list of items to hand out.'))
   elseif verb == 'announce' then
     ProblemLootcouncilDB.announce = not ProblemLootcouncilDB.announce
     V.print('Awards are ' .. (ProblemLootcouncilDB.announce and 'announced as a raid warning.' or 'not announced.'))
@@ -1085,13 +1232,17 @@ frame:RegisterEvent('CHAT_MSG_ADDON')
 frame:RegisterEvent('GET_ITEM_INFO_RECEIVED')
 frame:RegisterEvent('LOOT_OPENED')
 frame:RegisterEvent('GROUP_ROSTER_UPDATE')
-for _, e in ipairs({ 'ENCOUNTER_END', 'PLAYER_REGEN_ENABLED', 'ADDON_RESTRICTION_STATE_CHANGED' }) do pcall(frame.RegisterEvent, frame, e) end
+for _, e in ipairs({ 'ENCOUNTER_END', 'PLAYER_REGEN_ENABLED', 'ADDON_RESTRICTION_STATE_CHANGED', 'TRADE_SHOW', 'TRADE_ACCEPT_UPDATE', 'TRADE_CLOSED', 'UI_INFO_MESSAGE' }) do pcall(frame.RegisterEvent, frame, e) end
 frame:SetScript('OnEvent', function(_, event, a, b, _, d)
   if event == 'ADDON_LOADED' and a == ADDON then
     ProblemLootcouncilDB = ProblemLootcouncilDB or {}
     ProblemLootcouncilDB.council = ProblemLootcouncilDB.council or {}
     ProblemLootcouncilDB.history = ProblemLootcouncilDB.history or {}
     ProblemLootcouncilDB.answers = ProblemLootcouncilDB.answers or {}
+    -- what is still to trade: loot can only be traded for a few hours, so an older entry is of no use
+    local owed = {}
+    for _, o in ipairs(ProblemLootcouncilDB.owed or {}) do if time() - (o.t or 0) < 24 * 3600 then owed[#owed + 1] = o end end
+    ProblemLootcouncilDB.owed = owed
     if ProblemLootcouncilDB.announce == nil then ProblemLootcouncilDB.announce = true end
     if not V.AUTO[ProblemLootcouncilDB.auto] then ProblemLootcouncilDB.auto = 'epic' end
     ProblemLootcouncilCharDB = ProblemLootcouncilCharDB or {}
@@ -1112,6 +1263,11 @@ frame:SetScript('OnEvent', function(_, event, a, b, _, d)
     changed()
   elseif event == 'LOOT_OPENED' then
     V.lootOpened()
+  elseif event == 'TRADE_SHOW' then V.tradeShow()
+  elseif event == 'TRADE_ACCEPT_UPDATE' then V.tradeAccept(a)
+  elseif event == 'TRADE_CLOSED' then V.tradeClosed()
+  elseif event == 'UI_INFO_MESSAGE' then
+    if type(b) == 'string' and not secret(b) and b == (ERR_TRADE_COMPLETE or 'Trade complete.') then V.tradeComplete() end
   elseif event == 'GET_ITEM_INFO_RECEIVED' and V.session then
     changed()
   end
