@@ -6,6 +6,8 @@
 --             what is listed as text to copy.
 --   Settings: loot detection, chat, tooltips, minimap button and spec on the left, the council on the right.
 -- Nothing opens a second window, and a tab does not change the size of the window: it replaces what is shown.
+-- One exception to the size: for a raider who is not on the council the window is small while it shows the loot
+-- to answer on, as wide as the answer buttons need and as high as the items that wait.
 local _, V = ...
 
 local WIDTH, HEIGHT = 1240, 580
@@ -30,6 +32,7 @@ local hOffset, hFilter, exporting = 0, '', false
 local hDay, hPlayer, dayOffset, playerOffset = nil, nil, 0, 0     -- the day and the winner the history is narrowed to
 local PICK_ROWS = 21                            -- days, and winners, shown at once
 local stageOffset, owedOffset = 0, 0
+local lootWaiting = 0                           -- items that wait for the player's answer, as last counted
 
 -- ---------------------------------------------------------------- parts
 -- The look: flat, dark areas with a thin edge, and gold for what matters.
@@ -280,7 +283,7 @@ local function buildSession()
   addButton:SetPoint('LEFT', session.field, 'RIGHT', 8, 0)
   local ways = label(st, 'GameFontDisableSmall', 580)
   ways:SetPoint('BOTTOMLEFT', 14, 46)
-  ways:SetText('Drop an item on the window, alt-click it in your bags, or shift-click it into the field.')
+  ways:SetText('Drop an item on the window, or shift-click or alt-click it in your bags.')
   session.ways = ways
   session.bags = button(st, 'Add the raid loot in my bags', 220, function() V.stageBags() end)
   session.bags:SetPoint('BOTTOMLEFT', 12, 12)
@@ -308,6 +311,8 @@ local function buildSession()
     r.done:SetPoint('RIGHT', -4, 0)
     owedRows[i] = r
   end
+  ow.remind = button(ow, 'Remind in raid warning', 180, function() V.remindOwed() end)
+  ow.remind:SetPoint('TOPRIGHT', -10, -5)
   ow.empty = label(ow, 'GameFontDisable', 560)
   ow.empty:SetPoint('TOPLEFT', 16, -40)
   ow.empty:SetText('Nothing waits for a trade.')
@@ -491,6 +496,30 @@ local function refreshItems(s)
   session.moreItems:SetText(#s.items > ITEM_ROWS and ('Items ' .. (itemOffset + 1) .. '-' .. (itemOffset + ITEM_ROWS) .. ' of ' .. #s.items .. '. Scroll for more.') or '')
 end
 
+-- The loot list in the wide window, or in the small one of a raider: the item and its rank on the left, the answer
+-- buttons and the note next to them. Returns the size the window takes.
+local function layoutLoot(small, waiting)
+  local count = V.answerCount()
+  local textW = small and 230 or 330                 -- name and rank of the item
+  local x = 62 + textW + (small and 8 or 18)         -- where the answer buttons begin
+  local w, h = WIDTH, HEIGHT
+  if small then
+    w = math.max(x + count * 107 + 37, x + 376 + 40)
+    h = 100 + math.max(1, math.min(waiting, LOOT_ROWS)) * 60
+  end
+  for _, r in ipairs(lootRows) do
+    r:SetWidth(w - 40)
+    r.name:SetWidth(textW); r.rank:SetWidth(textW); r.state:SetWidth(textW)
+    for n, b in ipairs(r.buttons) do
+      b:ClearAllPoints(); b:SetPoint('TOPLEFT', x + (n - 1) * 107, -6)
+    end
+    r.noteLabel:ClearAllPoints(); r.noteLabel:SetPoint('TOPLEFT', x + 2, -38)
+    r.note:ClearAllPoints(); r.note:SetPoint('TOPLEFT', x + 38, -33)
+  end
+  session.loot.state:SetWidth(small and (w - 330) or 520)
+  return w, h
+end
+
 local function refreshLoot(s, council)
   -- the list holds what still waits for the answer of the player: an item leaves it when it is answered or awarded
   local me, g, count = V.me(), V.guide(V.myGuide()), V.answerCount()
@@ -528,6 +557,7 @@ local function refreshLoot(s, council)
   session.loot.title:SetText('Loot (' .. #s.items .. ')')
   session.loot.spec:SetText('Spec: ' .. (g and g.name or 'none'))
   session.loot.toCouncil:SetShown(council)
+  return waiting
 end
 
 -- what Wowhead calls best in this slot for the spec of a candidate: this item, or the item that is
@@ -597,6 +627,9 @@ local function refreshStage()
   end
   session.owed.title:SetText('Awarded, to trade (' .. #owed .. ')')
   session.owed.empty:SetShown(#owed == 0)
+  session.owed.remind:SetShown(#owed > 0)
+  session.owed.remind:SetEnabled(V.channel() ~= nil)
+  session.owed.remind:SetText(IsInRaid() and 'Remind in raid warning' or 'Remind in party chat')
   session.owed.more:SetText(#owed > OWED_ROWS and ('Items ' .. (owedOffset + 1) .. '-' .. (owedOffset + OWED_ROWS) .. ' of ' .. #owed .. '. Scroll for more.')
     or (#owed > 0 and 'The addon puts these in the trade window when you trade with the winner.' or ''))
   if not may then return end
@@ -645,7 +678,7 @@ local function refreshSession()
   session.idle:Hide()
   session.loot:SetShown(loot)
   session.list:SetShown(not loot); session.detail:SetShown(not loot); board:SetShown(not loot)
-  refreshLoot(s, council)
+  lootWaiting = refreshLoot(s, council)
   session.testMark:SetShown(s.test == true)
   refreshItems(s)
 
@@ -673,7 +706,7 @@ end
 
 -- ---------------------------------------------------------------- the history tab
 local historyRows = {}
-local HCOLS = { { 'Date', 86 }, { 'Item', 290 }, { 'Winner', 130 }, { 'Answer', 110 }, { 'Spec', 110 }, { 'Wowhead', 110 } }
+local HCOLS = { { 'Date', 86 }, { 'Item', 230 }, { 'Winner', 120 }, { 'Answer', 100 }, { 'Spec', 100 }, { 'Wowhead', 100 }, { 'Handed out', 96 } }
 local dayRows, playerRows = {}, {}
 
 -- a list to pick one line from: the first line stands for all of them
@@ -835,6 +868,9 @@ local function refreshHistory()
       r.cells[4]:SetText(h.as or V.RESPONSES[h.resp] or 'no answer')
       r.cells[5]:SetText(g and g.name or '')
       r.cells[6]:SetText(h.guide and V.rankText(h.guide, h.item) or '')
+      -- when the item was handed out, for the awards of this player: the time, with the day when it was another
+      r.cells[7]:SetText(h.given and date(date('%Y-%m-%d', h.given) == date('%Y-%m-%d', h.t) and '%H:%M' or '%m-%d %H:%M', h.given)
+        or (h.owed and '|cffff8040not yet|r' or ''))
       r:Show()
     else
       r:Hide()
@@ -1076,6 +1112,9 @@ function V.refresh()
   if not main then return end
   refreshSession(); refreshHistory(); refreshSettings()
   session:SetShown(tab == 'session'); history:SetShown(tab == 'history'); settings:SetShown(tab == 'settings')
+  -- a raider who only answers gets a small window; the council, and every other tab, the wide one
+  local small = tab == 'session' and V.session ~= nil and not V.isCouncil(V.me())
+  main:SetSize(layoutLoot(small, lootWaiting))
   for key, b in pairs(tabButtons) do
     b.mark:SetShown(key == tab)
     b.ground:SetColorTexture(1, 1, 1, key == tab and 0.14 or 0.05)
@@ -1105,7 +1144,7 @@ function V.open(grab)
   if main and main:IsShown() and not grab then V.refresh() else show('session') end
 end
 
--- is the window open on its session tab: only then does an alt-click hand out an item
+-- is the window open on its session tab: only then does a shift-click or an alt-click hand out an item
 function V.sessionTabShown() return main ~= nil and main:IsShown() and tab == 'session' end
 
 -- the minimap button: open or close the window where it was, on the session when one is open

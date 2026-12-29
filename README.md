@@ -4,12 +4,12 @@
 
 A loot council addon for WoW: Forever. The raid answers on each item that drops, the council votes, and the leader awards it. Next to every answer the council sees how the item ranks for that player's spec in Wowhead's best in slot guides for Forever.
 
-This is an early version (0.4.4). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
+This is an early version (0.4.5). Most of it has been run in a stand-in for the game only; test it with your group before a raid depends on it.
 
 ## How a session goes
 
 1. The group leader or master looter loots the bosses. The epic items go on a list, **Items to hand out**, and nothing is sent to the raid yet. When it is time, after a boss or after the whole raid, the leader presses **Start session** and the raid gets all of them at once.
-2. Everyone with the addon gets the window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
+2. Everyone with the addon gets a small window with the loot: every item is a row with its icon, its Wowhead rank for your spec and its own answer buttons, **Mainspec**, **Minor upgrade**, **Offspec** and **Pass** to begin with. A short note can go with the answer. An answered item leaves the list, and with the last answer the window closes.
 3. Council members, the leader among them, get the **Council view** in the same window. It has the items on the left and the answers on the chosen item, sorted by answer and then by Wowhead rank. Next to each candidate is what they were awarded before, as Mainspec awards / all awards. Each council member has one vote per item, and gives their own answers on the loot list, which **Answer on the loot** opens.
 4. The leader clicks **Award**. The award is announced as a raid warning (in a party: in party chat) and kept in the history.
 
@@ -20,15 +20,15 @@ Loot that comes during a session waits on the list too; the leader adds it with 
 Without a session, the Session tab of the leader or master looter shows the list, **Items to hand out**. Loot goes on it by itself. Take off what is not to be handed out, and press **Start session**. There are four ways to put an item on the list by hand:
 
 - Drag it from your bags and drop it on the window.
-- Alt-click it in your bags or in the loot window, while the Session tab is open.
-- Click in the field, shift-click the items (or type their item ids) and press Enter.
+- Shift-click or alt-click it in your bags or in the loot window, while the Session tab is open. A shift-click still links the item in the chat when the chat is open for typing.
+- Click in the field, type the item ids (or shift-click the items, which puts their links there) and press Enter.
 - **Add the raid loot in my bags** (or `/plc bags`) takes every item in your bags that drops in a raid and can still be traded: the game lets raid loot be traded for a few hours to the players who were there, and says so in the item's tooltip. Raid gear of your own has no such line and is left out. The list shows the time left on each item, as it was when you added it.
 
-With a session of yours open, an item you add by hand (dropped, alt-clicked, or `/plc bags`) goes straight into the session.
+With a session of yours open, an item you add by hand (dropped, shift-clicked or alt-clicked, or `/plc bags`) goes straight into the session.
 
 ## Trading the awards
 
-Next to the list is **Awarded, to trade**: what you awarded and have not traded yet. When a trade opens with a winner, whoever opened it, the addon puts their items into the trade window, up to the six the window holds. It never accepts a trade: check it and accept it yourself. An item leaves the list when the trade went through, or with its **Traded** button. Only the one who awarded has the list, so the one who opens the session should be the one who carries the loot.
+Next to the list is **Awarded, to trade**: what you awarded and have not traded yet. When a trade opens with a winner, whoever opened it, the addon puts their items into the trade window, up to the six the window holds. It never accepts a trade: check it and accept it yourself. An item leaves the list when the trade went through, or with its **Traded** button. **Remind in raid warning** names everyone who still has loot to collect, with their items, in a raid warning (in a party: in party chat). Only the one who awarded has the list, so the one who opens the session should be the one who carries the loot.
 
 ## Wowhead ranks
 
@@ -36,7 +36,7 @@ The ranks are Wowhead's own words: BiS, Great, Good, Option and so on. An item a
 
 - The answers the council sees have the rank of the item for each candidate's own spec. The column **BiS in slot** names the item Wowhead calls best in that slot for the candidate's spec, or says "This item" when it is the one being awarded.
 - The chosen item has the rank for your own spec, and the specs the item is best in slot for.
-- Item tooltips have the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history.
+- Item tooltips have the rank for each spec of your class, and the other specs that have it as best in slot. A further line names who was awarded the item before, from your own history. An item in your bags that you awarded and have not traded yet also says "Not handed out yet" and to whom; a later drop of the same item does not.
 
 The addon reads your active talents and takes the guide of the tree you are in, so nobody has to pick a spec. It reads them again when you change talents. A Feral druid has two guides, cat and bear: the Spec button moves between them. If the game does not give the talents out, the Spec button picks among all guides of the class, as before. `/plc spec` says what was read and how.
 
@@ -44,7 +44,7 @@ The data covers 28 guides, one per spec, with Feral split into cat and bear. It 
 
 ## One window
 
-The addon has one window with three tabs: **Session**, **History** and **Settings**. A tab replaces what the window shows; nothing opens on top of it, and the window keeps its size. Click the minimap button to open or close it, and press Escape to close it. It opens by itself when a session starts and closes when the session ends.
+The addon has one window with three tabs: **Session**, **History** and **Settings**. A tab replaces what the window shows; nothing opens on top of it. The window has one size, except for a raider who is not on the council: while it shows the loot to answer on it is small, as wide as the answer buttons and as high as the items that wait. Click the minimap button to open or close it, and press Escape to close it. It opens by itself when a session starts and closes when the session ends.
 
 ## Who can do what
 
@@ -106,9 +106,9 @@ Drag the minimap button to move it.
 
 ## History and export
 
-`/plc history` opens the History tab: every award this player has seen, newest first, with the date, item, winner, answer, spec and Wowhead rank. On the left are two lists to narrow it down: **Date**, every day something was awarded, and **Player**, every winner, each with the number of awards. Click a day to see that raid, and a player to see what they got; the two work together, and so does the search box, which takes a player or an item. **Show all** takes the narrowing away. Awards of a test session are not kept.
+`/plc history` opens the History tab: every award this player has seen, newest first, with the date, item, winner, answer, spec and Wowhead rank. The last column, **Handed out**, is for the awards you made yourself: the time the item was traded to its winner (or its **Traded** button was pressed), and "not yet" until then. An item you awarded to yourself counts as handed out at once. On the left are two lists to narrow it down: **Date**, every day something was awarded, and **Player**, every winner, each with the number of awards. Click a day to see that raid, and a player to see what they got; the two work together, and so does the search box, which takes a player or an item. **Show all** takes the narrowing away. Awards of a test session are not kept.
 
-The button **Export as text** on that tab, or `/plc export`, shows the history as selected text in place of the list: all of it, or what the list is narrowed down to. Press Ctrl+C and paste it into a spreadsheet. There is one award per line, with the columns separated by tabs: date, time, item id, item, winner, answer, spec and Wowhead rank.
+The button **Export as text** on that tab, or `/plc export`, shows the history as selected text in place of the list: all of it, or what the list is narrowed down to. Press Ctrl+C and paste it into a spreadsheet. There is one award per line, with the columns separated by tabs: date, time, item id, item, winner, answer, spec, Wowhead rank and when it was handed out.
 
 ## What it does not do
 

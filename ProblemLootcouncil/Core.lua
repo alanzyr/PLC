@@ -4,7 +4,7 @@
 local ADDON, V = ...
 
 V.PREFIX = 'ProblemLC'
-V.VERSION = '0.4.4'              -- the same as in the toc file
+V.VERSION = '0.4.5'              -- the same as in the toc file
 V.RESPONSES = { 'Mainspec', 'Minor upgrade', 'Offspec', 'Pass' }
 
 V.MIN_ANSWERS, V.MAX_ANSWERS = 2, 6
@@ -502,7 +502,13 @@ function H.AWARD(from, sid, idx, name)
   local _, link = V.item(item.id)
   local how = (a.resp and V.answerName(a.resp) or 'no answer') .. (label and (', Wowhead: ' .. label) or '')
   if not V.session.test then      -- a test session leaves no trace in the history
-    ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = { t = time(), item = item.id, to = name, resp = a.resp, as = a.resp and V.answerName(a.resp), guide = a.guide, rank = label }
+    -- when the item was handed out is kept by whoever awarded it and so holds the loot: at once when it is their
+    -- own, and otherwise when it is traded (owed until then). Nobody else knows, and their history leaves it open.
+    local h = { t = time(), item = item.id, to = name, resp = a.resp, as = a.resp and V.answerName(a.resp), guide = a.guide, rank = label }
+    if from == V.me() then
+      if name == V.me() then h.given = h.t else h.owed = true end
+    end
+    ProblemLootcouncilDB.history[#ProblemLootcouncilDB.history + 1] = h
   end
   V.print(link .. ' goes to ' .. name .. ' (' .. how .. ').')
   -- whoever awards holds the loot: the item waits for a trade with its winner
@@ -740,17 +746,17 @@ function V.linkInserted(link)
   return true
 end
 
--- An item clicked with a modifier key, in a bag or in the loot window. Alt, while the window is open on its session
--- tab: the item is put aside. Shift, with the cursor in the field of the window: its link goes into the field.
+-- An item clicked with Alt or Shift, in a bag or in the loot window, while the window is open on its session tab:
+-- the item is put aside. With the cursor in the field of the window a shift-click puts its link there instead,
+-- as it does in the chat.
 function V.itemClicked(link)
   if type(link) ~= 'string' then return end
-  if IsAltKeyDown and IsAltKeyDown() then
-    if not (V.sessionTabShown and V.sessionTabShown()) then return end
-    local id = tonumber(link:match('item:(%d+)'))
-    if id then V.stage({ id }) end
-  elseif IsShiftKeyDown and IsShiftKeyDown() then
-    V.linkInserted(link)
-  end
+  local alt, shift = IsAltKeyDown and IsAltKeyDown(), IsShiftKeyDown and IsShiftKeyDown()
+  if not alt and not shift then return end
+  if shift and not alt and V.linkInserted(link) then return end
+  if not (V.sessionTabShown and V.sessionTabShown()) then return end
+  local id = tonumber(link:match('item:(%d+)'))
+  if id then V.stage({ id }) end
 end
 
 local function hookClicks()
@@ -992,19 +998,89 @@ function V.owedTo(name)
   for _, o in ipairs(ProblemLootcouncilDB.owed) do if o.to == name then list[#list + 1] = o end end
   return list
 end
+-- the item was handed out: the newest award of it to that player that is still open gets the time
+local function markGiven(o)
+  for i = #ProblemLootcouncilDB.history, 1, -1 do
+    local h = ProblemLootcouncilDB.history[i]
+    if h.item == o.item and h.to == o.to and not h.given then h.given, h.owed = time(), nil; return end
+  end
+end
 function V.forgetOwed(i)
-  if ProblemLootcouncilDB.owed[i] then table.remove(ProblemLootcouncilDB.owed, i); changed() end
+  local o = ProblemLootcouncilDB.owed[i]
+  if o then markGiven(o); table.remove(ProblemLootcouncilDB.owed, i); changed() end
 end
 local function settle(entry)
   local owed = ProblemLootcouncilDB.owed
   for i, o in ipairs(owed) do
     if o == entry then
+      markGiven(o)
       table.remove(owed, i)
       local _, link = V.item(o.item)
       V.print(link .. ' is traded to ' .. o.to .. '.')
       return
     end
   end
+end
+
+-- Tell the group who still has loot to collect: a raid warning in a raid, party chat in a party. One line as long
+-- as the chat allows, and a further line when the names and items do not fit.
+function V.remindOwed()
+  local owed = ProblemLootcouncilDB.owed
+  if #owed == 0 then return V.print('Nothing waits for a trade.') end
+  local channel = V.channel()
+  if not channel then return V.print('You are not in a group.') end
+  local order, of = {}, {}
+  for _, o in ipairs(owed) do
+    if not of[o.to] then of[o.to] = {}; order[#order + 1] = o.to end
+    local _, link = V.item(o.item)
+    of[o.to][#of[o.to] + 1] = link or ('item ' .. o.item)
+  end
+  local lines, line = {}, 'Loot to trade, come to ' .. V.me() .. ':'
+  for _, name in ipairs(order) do
+    local part = ' ' .. name .. ' ' .. table.concat(of[name], ' ')
+    if #line + #part > 250 and line:find(':.') then lines[#lines + 1] = line; line = 'Loot to trade:' end
+    line = line .. part
+  end
+  lines[#lines + 1] = line
+  for _, text in ipairs(lines) do SendChatMessage(text, IsInRaid() and 'RAID_WARNING' or channel) end
+end
+
+-- Is the item in this bag slot one that was awarded and waits for its trade? Then the names of who it waits for.
+-- With more copies in the bags than were awarded, the awarded ones are those with the least time left to trade:
+-- they dropped first. A copy that dropped later is not one of them.
+local function minutesLeft(text)
+  if type(text) ~= 'string' then return math.huge end
+  local n = tonumber(text:match('%d+')) or 0
+  local unit = text:lower()
+  if unit:find('hour') or unit:find('hr') then return n * 60 end
+  if unit:find('sec') then return n / 60 end
+  return n
+end
+function V.owedInSlot(id, bag, slot)
+  local names = {}
+  -- only awards of the same raid night: by the next raid the item in the bags is a new drop
+  local now = time()
+  for _, o in ipairs(ProblemLootcouncilDB.owed or {}) do
+    if o.item == id and now - (o.t or 0) < 4 * 3600 then names[#names + 1] = o.to end
+  end
+  if #names == 0 then return nil end
+  local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  local idAt = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+  if not slots or not idAt then return nil end
+  local copies = {}
+  for b = 0, NUM_BAG_SLOTS or 4 do
+    for s = 1, slots(b) or 0 do
+      if idAt(b, s) == id then
+        local left = V.tradeTime(b, s)
+        if left ~= false then copies[#copies + 1] = { b, s, minutesLeft(left), #copies } end     -- false: it can no longer be traded
+      end
+    end
+  end
+  table.sort(copies, function(x, y) if x[3] ~= y[3] then return x[3] < y[3] end return x[4] < y[4] end)
+  for i = 1, math.min(#names, #copies) do
+    if copies[i][1] == bag and copies[i][2] == slot then return table.concat(names, ', ') end
+  end
+  return nil
 end
 
 -- put what the trade partner was awarded into the trade window, as far as its six places go
@@ -1092,7 +1168,7 @@ function V.tradeClosed()
 end
 
 -- ---------------------------------------------------------------- tooltips
-local function tooltipLines(tip, id)
+local function tooltipLines(tip, id, bag, slot)
   id = tonumber(id)
   if not id or not ProblemLootcouncilDB or ProblemLootcouncilDB.tooltip == false then return end
   local class, listed = V.myClass(), false
@@ -1113,16 +1189,31 @@ local function tooltipLines(tip, id)
     end
   end
   if #got > 0 then tip:AddLine('Awarded to: ' .. table.concat(got, ', ') .. (more > 0 and (' and ' .. more .. ' more') or ''), 0.6, 0.8, 1, true) end
+  -- the item in the bags that was awarded and still waits for its trade says so; a later drop of the same item does not
+  local waits = bag and V.owedInSlot(id, bag, slot)
+  if waits then tip:AddLine('Not handed out yet: ' .. waits, 1, 0.5, 0.25, true) end
 end
 V.tooltipLines = tooltipLines
 
+-- the bag and slot a tooltip is shown for, when it is that of an item in the bags
+local function tipSlot(tip)
+  local ok, bag, slot = pcall(function()
+    local owner = tip:GetOwner()
+    if not owner or not owner.GetID then return nil end
+    if owner.GetBagID then return owner:GetBagID(), owner:GetID() end
+    local name = owner.GetName and owner:GetName()
+    if type(name) == 'string' and name:find('^ContainerFrame%d+Item%d+$') then return owner:GetParent():GetID(), owner:GetID() end
+  end)
+  if ok and type(bag) == 'number' and type(slot) == 'number' then return bag, slot end
+end
+
 local function hookTooltips()
   if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data) if data and data.id then tooltipLines(tip, data.id) end end)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data) if data and data.id then tooltipLines(tip, data.id, tipSlot(tip)) end end)
   elseif GameTooltip.HasScript and GameTooltip:HasScript('OnTooltipSetItem') then
     GameTooltip:HookScript('OnTooltipSetItem', function(tip)
       local _, link = tip:GetItem()
-      if link then tooltipLines(tip, link:match('item:(%d+)')) end
+      if link then tooltipLines(tip, link:match('item:(%d+)'), tipSlot(tip)) end
     end)
   end
 end
@@ -1172,7 +1263,7 @@ end
 -- the whole history as text for a spreadsheet: one award per line, columns separated by tabs
 -- the awards as text, oldest first: all of them, or those of a list (as V.historyList gives it, newest first)
 function V.exportText(list)
-  local lines = { table.concat({ 'Date', 'Time', 'Item id', 'Item', 'Winner', 'Answer', 'Spec', 'Wowhead rank' }, '\t') }
+  local lines = { table.concat({ 'Date', 'Time', 'Item id', 'Item', 'Winner', 'Answer', 'Spec', 'Wowhead rank', 'Handed out' }, '\t') }
   local awards = ProblemLootcouncilDB.history
   if list then
     awards = {}
@@ -1182,7 +1273,8 @@ function V.exportText(list)
     local name = getItemInfo(h.item) or ''
     local g = V.guide(h.guide)
     local spec = g and (g.name .. ' ' .. g.class:sub(1, 1) .. g.class:sub(2):lower()) or ''
-    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, h.as or V.RESPONSES[h.resp] or '', spec, h.rank or '' }, '\t')
+    lines[#lines + 1] = table.concat({ date('%Y-%m-%d', h.t), date('%H:%M', h.t), h.item, name, h.to, h.as or V.RESPONSES[h.resp] or '', spec, h.rank or '',
+      h.given and date('%Y-%m-%d %H:%M', h.given) or (h.owed and 'not yet' or '') }, '\t')
   end
   return table.concat(lines, '\n')
 end

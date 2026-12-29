@@ -134,14 +134,15 @@ from('Lead', 'END', 's1'); check(NS.session == nil and not vis(ProblemLootcounci
 
 -- a raider answers on the loot list: every item a row with its own answer buttons
 from('Lead', 'START', 'adv', '12587,278488,19325')
-local wide, high = ProblemLootcouncilFrame.width, ProblemLootcouncilFrame.height
+local wide, high = 1240, 580
 local function row(i) return _G['ProblemLootcouncilLootRow' .. i] end
 local function press(i, text)
   for _, b in ipairs(row(i).buttons) do if b:IsShown() and b.text == text then return b.scripts.OnClick(b) end end
   error('row ' .. i .. ' has no button ' .. text)
 end
 local items = NS.session.items
-check(wide == 1240 and high == 580 and vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilItem1), 'a raider gets the loot list and not the answers of the raid')
+check(ProblemLootcouncilFrame.width == 765 and ProblemLootcouncilFrame.height == 280, 'a raider gets a small window: four answer buttons wide, three items high, ' .. ProblemLootcouncilFrame.width .. 'x' .. ProblemLootcouncilFrame.height)
+check(vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilItem1), 'a raider gets the loot list and not the answers of the raid')
 check(vis(row(1)) and vis(row(3)) and not vis(row(4)) and row(2).name.text == select(2, NS.item(278488)) and row(2).rank.text:find('^Wowhead, '), 'one row for every item, with its rank')
 check(not vis(MOCK.find('Button', 'Council view')) and MOCK.findLike('FontString', '3 items wait for your answer') ~= nil, 'and how many wait for an answer')
 press(2, 'Pass')
@@ -156,7 +157,7 @@ from('Lead', 'ADD', 'adv', '13965'); check(vis(row(1)) and row(1).name.text == s
 press(1, 'Mainspec'); check(items[4].answers.Tester.resp == 1 and not vis(ProblemLootcouncilFrame), 'with the last answer the window of a raider closes')
 from('Lead', 'ADD', 'adv', '18404'); check(vis(ProblemLootcouncilFrame) and vis(row(1)) and not vis(row(2)), 'and opens again for more loot')
 from('Lead', 'COUNCIL', 'adv', 'Tester')
-check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'a council member gets the answers of the raid, in a window of the same size')
+check(ProblemLootcouncilFrame.width == wide and ProblemLootcouncilFrame.height == high and vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'a council member gets the answers of the raid, in the wide window')
 MOCK.click('Answer on the loot'); check(vis(ProblemLootcouncilLootList) and not vis(ProblemLootcouncilBoard) and vis(row(1)) and vis(MOCK.find('Button', 'Council view')), 'and goes to the loot list to answer')
 MOCK.click('Council view'); check(vis(ProblemLootcouncilBoard), 'and back')
 MOCK.click('Answer on the loot'); press(1, 'Pass'); check(vis(ProblemLootcouncilBoard) and not vis(ProblemLootcouncilLootList), 'having answered on everything, a council member is back at the answers')
@@ -423,11 +424,11 @@ local text = NS.exportText()
 local rows = {}
 for line in (text .. '\n'):gmatch('(.-)\n') do rows[#rows + 1] = line end
 check(#rows == #ProblemLootcouncilDB.history + 1 and #ProblemLootcouncilDB.history >= 4, 'a heading and one line for each award, got ' .. #rows)
-check(rows[1] == 'Date\tTime\tItem id\tItem\tWinner\tAnswer\tSpec\tWowhead rank', 'the heading names the columns')
-for i, line in ipairs(rows) do local _, tabs = line:gsub('\t', ''); check(tabs == 7, 'line ' .. i .. ' has eight columns') end
-check(rows[2]:find('^%d%d%d%d%-%d%d%-%d%d\t%d%d:%d%d\t' .. ProblemLootcouncilDB.history[1].item .. '\tItem' .. ProblemLootcouncilDB.history[1].item .. '\tTester\tOffspec\tArms Warrior\tBiS$'), 'an award with its item, winner, answer, spec and rank: ' .. rows[2])
-check(rows[3]:find('\t\tCara\tMainspec\tFury Warrior\tGreat$'), 'an item the game has not loaded has an empty name: ' .. rows[3])
-check(rows[#rows]:find('\tZed\t\t\t$'), 'an award to someone who did not answer has empty columns')
+check(rows[1] == 'Date\tTime\tItem id\tItem\tWinner\tAnswer\tSpec\tWowhead rank\tHanded out', 'the heading names the columns')
+for i, line in ipairs(rows) do local _, tabs = line:gsub('\t', ''); check(tabs == 8, 'line ' .. i .. ' has nine columns') end
+check(rows[2]:find('^%d%d%d%d%-%d%d%-%d%d\t%d%d:%d%d\t' .. ProblemLootcouncilDB.history[1].item .. '\tItem' .. ProblemLootcouncilDB.history[1].item .. '\tTester\tOffspec\tArms Warrior\tBiS\t%d%d%d%d%-%d%d%-%d%d %d%d:%d%d$'), 'an award with its item, winner, answer, spec and rank: ' .. rows[2])
+check(rows[3]:find('\t\tCara\tMainspec\tFury Warrior\tGreat\t$'), 'an item the game has not loaded has an empty name: ' .. rows[3])
+check(rows[#rows]:find('\tZed\t\t\t\t$'), 'an award to someone who did not answer has empty columns')
 slash('export')
 check(vis(ProblemLootcouncilExport) and ProblemLootcouncilExportBox:GetText() == text, 'the command opens the window with the text')
 check(MOCK.findLike('FontString', '^' .. #ProblemLootcouncilDB.history .. ' awards%. Press Ctrl%+C') ~= nil, 'and says how many awards and how to copy')
@@ -647,7 +648,7 @@ MOCK.roster = { { 'Tester', 2, 'WARRIOR' }, { 'Bob', 0, 'WARRIOR' }, { 'Cara', 0
 NS.versionAsked, NS.versions = nil, {}
 MOCK.sent = {}
 from('Bob', 'VERQ')
-check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.4', 'asked for its version, the addon answers')
+check(MOCK.sent[1] == 'VER^' .. NS.VERSION and NS.VERSION == '0.4.5', 'asked for its version, the addon answers')
 NS.versions = {}
 if ProblemLootcouncilFrame:IsShown() then ProblemLootcouncilFrame:Hide() end
 slash('settings')
@@ -655,7 +656,7 @@ local function memberLabel(name) for i = 1, 40 do local c = _G['ProblemLootcounc
 check(not memberLabel('Bob'):find('no answer') and MOCK.findLike('FontString', '^Shows the version of everyone') ~= nil, 'before anyone is asked the list says nothing of versions')
 MOCK.sent = {}; MOCK.click('Check who has the addon')
 local asked = false; for _, m in ipairs(MOCK.sent) do if m == 'VERQ' then asked = true end end
-check(asked and NS.versions.Tester == '0.4.4' and memberLabel('Tester'):find('0%.4%.4'), 'the button asks the group, and the player has an answer at once')
+check(asked and NS.versions.Tester == '0.4.5' and memberLabel('Tester'):find('0%.4%.5'), 'the button asks the group, and the player has an answer at once')
 check(memberLabel('Bob'):find('no answer') and memberLabel('Cara'):find('no answer'), 'whoever has not answered is marked so')
 from('Bob', 'VER', '0.3.3^x'); from('Cara', 'VER', 'a|cff00ff00b very long version text')
 check(memberLabel('Bob'):find('0%.3%.3') and not memberLabel('Bob'):find('no answer') and NS.versions.Cara == 'acff00ff00bv', 'an answer shows the version, cleaned and cut')
@@ -716,7 +717,7 @@ MOCK.click('Answer on the loot')
 for i = 1, 2 do for _, b in ipairs(_G['ProblemLootcouncilLootRow1'].buttons) do if b:IsShown() and b.text == 'Mainspec' then b.scripts.OnClick(b); break end end end
 check(vis(ProblemLootcouncilFrame) and vis(ProblemLootcouncilBoard), 'and keeps the window after the last answer')
 MOCK.chat = {}; slash('debug')
-check(chatHas('Version 0%.4%.4%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
+check(chatHas('Version 0%.4%.5%. You: "Tester"') and chatHas('Messages: %d+ sent, 0 waiting') and chatHas('You lead: true') and chatHas('opened by "Tester", 2 items') and chatHas('You are on it: true'), 'the debug line says what the addon makes of the player and the session')
 slash('end'); MOCK.chat = {}; slash('debug'); check(chatHas('No session is open'), 'also without a session')
 MOCK.roster = nil
 
@@ -764,10 +765,12 @@ check(#NS.pending == 2, 'a click without Alt does nothing')
 local field = ProblemLootcouncilAddField
 field.Insert = function(self, t) self.text = self.text .. t end
 MOCK.keys.shift = true; HandleModifiedItemClick(linkOf(18204))
-check(field.text == '', 'a shift-click with the cursor elsewhere leaves the field alone')
+check(field.text == '' and #NS.pending == 3 and NS.pending[3] == 18204, 'a shift-click with the cursor elsewhere puts the item aside, and leaves the field alone')
+table.remove(NS.pending)
+win:Hide(); HandleModifiedItemClick(linkOf(18204)); check(#NS.pending == 2, 'not with the window closed'); NS.open(true)
 field.HasFocus = function() return true end
 HandleModifiedItemClick(linkOf(18204)); MOCK.keys.shift = false
-check(field.text:find('item:18204', 1, true), 'a shift-click with the cursor in the field puts the link there')
+check(field.text:find('item:18204', 1, true) and #NS.pending == 2, 'a shift-click with the cursor in the field puts the link there, and the item is not put aside twice')
 field.scripts.OnEnterPressed(field)
 check(#NS.pending == 3 and NS.pending[3] == 18204 and field.text == '', 'Enter puts it aside and empties the field')
 field:SetText('278615, 278607'); field.scripts.OnEnterPressed(field)
@@ -1129,6 +1132,82 @@ do
   ProblemLootcouncilDB.lootSelf = nil; GetMasterLootCandidate = nil
   GetLootSlotLink, GetLootSlotInfo, GetNumLootItems, GetLootSourceInfo = oldLink, oldInfo, oldNum, oldSrc
   NS.pending, MOCK.party, MOCK.roster, MOCK.loot = wasPending, wasParty, wasRoster, wasLoot
+end
+
+-- the history keeps when an item was handed out
+do
+  local wasHistory, wasOwed = ProblemLootcouncilDB.history, ProblemLootcouncilDB.owed
+  ProblemLootcouncilDB.history = {
+    { t = 1000, item = 41, to = 'Bob', resp = 1, owed = true }, { t = 2000, item = 41, to = 'Bob', resp = 1, owed = true },
+    { t = 3000, item = 42, to = 'Cara', resp = 1 }, { t = 4000, item = 43, to = 'Tester', resp = 1, given = 4000 },
+  }
+  ProblemLootcouncilDB.owed = { { item = 41, to = 'Bob', t = 2000 }, { item = 41, to = 'Bob', t = 1000 } }
+  local h = ProblemLootcouncilDB.history
+  NS.forgetOwed(1)
+  check(#ProblemLootcouncilDB.owed == 1 and h[2].given and h[2].owed == nil and h[1].given == nil and h[1].owed, 'Traded gives the newest open award of that item to that player its time')
+  NS.forgetOwed(1)
+  check(#ProblemLootcouncilDB.owed == 0 and h[1].given and h[3].given == nil, 'and then the one before; an award of someone else stays open')
+  local rows = {}
+  for line in NS.exportText():gmatch('[^\n]+') do rows[#rows + 1] = line end
+  check(rows[2]:find('\t%d%d%d%d%-%d%d%-%d%d %d%d:%d%d$') and rows[4]:find('\t$') and rows[5]:find('\t%d%d%d%d%-%d%d%-%d%d %d%d:%d%d$'), 'the text to copy has the time, or nothing where it is not known')
+  h[1].given, h[1].owed = nil, true
+  check(NS.exportText():find('\tnot yet\n'), 'and says so when the item still waits for its trade')
+  slash('history'); if not vis(ProblemLootcouncilHistory) then slash('history') end
+  check(MOCK.find('FontString', 'Handed out') ~= nil and MOCK.findLike('FontString', 'not yet') ~= nil, 'the history tab shows it in a column of its own')
+  slash('history')
+  ProblemLootcouncilDB.history, ProblemLootcouncilDB.owed = wasHistory, wasOwed
+end
+
+-- the tooltip of an awarded item that still waits for its trade says so, and a later drop of the same item does not
+do
+  local wasOwed, wasTip, wasC, wasInfo = ProblemLootcouncilDB.owed, ProblemLootcouncilDB.tooltip, C_Container, C_TooltipInfo
+  ProblemLootcouncilDB.tooltip = true
+  ProblemLootcouncilDB.owed = { { item = 999, to = 'Bob', t = time() - 600 } }
+  local bags = { [0] = { [3] = 999, [5] = 998 }, [1] = { [2] = 999 } }
+  local left = { ['0:3'] = '2 hours', ['1:2'] = '45 min', ['0:5'] = '1 hour' }
+  C_Container = { GetContainerNumSlots = function(bag) return bags[bag] and 16 or 0 end, GetContainerItemID = function(bag, slot) return bags[bag] and bags[bag][slot] end }
+  C_TooltipInfo = { GetBagItem = function(bag, slot)
+    local l = left[bag .. ':' .. slot]
+    return { lines = { { leftText = 'Thing' }, l and { leftText = 'You may trade this item with players that were also eligible to loot this item for the next ' .. l .. '.' } or nil } }
+  end }
+  local got = {}
+  local t2 = { AddLine = function(_, text) got[#got + 1] = text end, AddDoubleLine = function() end }
+  NS.tooltipLines(t2, 999, 1, 2)
+  check(#got == 1 and got[1] == 'Not handed out yet: Bob', 'the copy that dropped first is the awarded one: ' .. tostring(got[1]))
+  got = {}; NS.tooltipLines(t2, 999, 0, 3); check(#got == 0, 'the copy that dropped later says nothing')
+  got = {}; NS.tooltipLines(t2, 999); check(#got == 0, 'and neither does the item anywhere but in the bags')
+  got = {}; NS.tooltipLines(t2, 998, 0, 5); check(#got == 0, 'nor another item')
+  ProblemLootcouncilDB.owed[2] = { item = 999, to = 'Cara', t = time() }
+  got = {}; NS.tooltipLines(t2, 999, 0, 3); check(got[1] == 'Not handed out yet: Bob, Cara', 'two awarded, two in the bags: both say so')
+  left['1:2'] = nil; ProblemLootcouncilDB.owed[2] = nil
+  got = {}; NS.tooltipLines(t2, 999, 1, 2); check(#got == 0, 'a copy that can no longer be traded is not the awarded one')
+  got = {}; NS.tooltipLines(t2, 999, 0, 3); check(#got == 1, 'the one that can be is')
+  ProblemLootcouncilDB.owed[1].t = time() - 20 * 3600
+  got = {}; NS.tooltipLines(t2, 999, 0, 3); check(#got == 0, 'an award of an earlier raid says nothing on the item that drops in the next one')
+  ProblemLootcouncilDB.owed = {}
+  got = {}; NS.tooltipLines(t2, 999, 0, 3); check(#got == 0, 'and nothing once it is handed out')
+  ProblemLootcouncilDB.owed, ProblemLootcouncilDB.tooltip, C_Container, C_TooltipInfo = wasOwed, wasTip, wasC, wasInfo
+end
+
+-- a reminder to the raid of who has loot to collect
+do
+  local wasOwed, wasRoster, wasParty = ProblemLootcouncilDB.owed, MOCK.roster, MOCK.party
+  MOCK.party = nil; MOCK.roster = { { 'Tester', 2 }, { 'Bob', 0 }, { 'Cara', 0 } }
+  ProblemLootcouncilDB.owed = { { item = 41, to = 'Bob', t = 1 }, { item = 42, to = 'Cara', t = 2 }, { item = 43, to = 'Bob', t = 3 } }
+  MOCK.said = {}
+  NS.remindOwed()
+  check(#MOCK.said == 1, 'one line when it fits, got ' .. #MOCK.said)
+  local text = type(MOCK.said[1]) == 'table' and (MOCK.said[1][1] or MOCK.said[1].text) or tostring(MOCK.said[1])
+  check(text:find('^RAID_WARNING: Loot to trade, come to Tester: Bob ') and text:find('Cara ') and select(2, text:gsub('Bob', '')) == 1, 'it names each winner once, with their items: ' .. text)
+  ProblemLootcouncilDB.owed = {}
+  for i = 1, 14 do ProblemLootcouncilDB.owed[i] = { item = 278488, to = 'Raider' .. i, t = i } end
+  MOCK.said = {}; NS.remindOwed()
+  local long = false
+  for _, m in ipairs(MOCK.said) do local s = type(m) == 'table' and (m[1] or m.text) or tostring(m); if #s - #("RAID_WARNING: ") > 255 then long = true end end
+  check(#MOCK.said > 1 and not long, 'more than fits goes in further lines, none longer than the chat allows')
+  ProblemLootcouncilDB.owed = {}; MOCK.said = {}; NS.remindOwed()
+  check(#MOCK.said == 0 and chatHas('Nothing waits for a trade'), 'nothing is said when nothing waits')
+  ProblemLootcouncilDB.owed, MOCK.roster, MOCK.party = wasOwed, wasRoster, wasParty
 end
 
 return'Problem Lootcouncil: ' .. n .. ' checks passed'
